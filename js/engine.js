@@ -1,5 +1,5 @@
 // Tarkov Bingo – reine Logik (kein DOM, kein Firebase) → in Node testbar
-import { TASKS, MAPS, OUTFITS_CLASSIC, OUTFITS_ALL } from './tasks.js';
+import { TASKS, MAPS, OUTFITS_CLASSIC, OUTFITS_ALL } from './tasks.js?v=04ca3247';
 
 export const LEVELS = ['n', 'g', 'e'];
 export const TASK_BY_ID = Object.fromEntries(TASKS.map(t => [t.id, t]));

@@ -17,7 +17,15 @@ const FS = { 3: '17px', 4: '15px', 5: '14px', 6: '12.5px', 7: '11.5px' };
 const S = {
   lang: detectLang(), t: null, uid: null, code: null, room: null, sel: null, unsub: null,
   joined: false, res: null, endedSeen: false, filter: '', modal: false, noteSel: -1,
+  priv: LS.get('tb_private', false), reveal: false,
 };
+const MASK = '•••••';
+const shownCode = () => (S.priv && !S.reveal ? MASK : S.code);
+function syncUrl() {
+  if (S.joined && S.code && !S.priv) history.replaceState(null, '', location.pathname + '?room=' + S.code);
+  else history.replaceState(null, '', location.pathname);
+  try { if (S.joined && S.code) sessionStorage.setItem('tb_room', S.code); else sessionStorage.removeItem('tb_room'); } catch (e) {}
+}
 S.t = makeT(S.lang);
 let profile = LS.get('tb_profile', { name: '', color: 'green' });
 document.documentElement.dataset.theme = LS.get('tb_theme', 'dark');
@@ -60,10 +68,11 @@ function renderHeader() {
   $('#hdr').innerHTML = `<div class="top-row">
     <div class="brand">${LOGO}<span>Tarkov Bingo</span></div>
     <div class="hdr-r">
-      ${inRoom ? `<span class="muted small">${t('lobby')}</span><span class="code-chip">${esc(S.code)}</span>
+      ${inRoom ? `<span class="muted small">${t('lobby')}</span><button class="code-chip" data-act="reveal" title="${S.priv ? t('revealCode') : ''}">${esc(shownCode())}</button>
         <button class="btn btn-s" data-act="invite">${t('invite')}</button>
         <button class="btn btn-s" data-act="tasks">${t('taskList')}</button>` : ''}
       <select id="lang-sel" aria-label="${t('language')}">${LANGS.map(l => `<option value="${l.id}" ${l.id === S.lang ? 'selected' : ''}>${l.label}</option>`).join('')}</select>
+      <button class="btn btn-s ${S.priv ? 'btn-p' : ''}" data-act="private" title="${t('streamerHelp')}">${t('streamer')}: ${S.priv ? t('on') : t('off')}</button>
       <button class="btn btn-s" data-act="theme">${t('theme')}</button>
       ${inRoom ? `<button class="btn btn-s btn-d" data-act="leave">${t('leave')}</button>` : ''}
     </div></div>`;
@@ -82,7 +91,8 @@ document.addEventListener('change', e => {
 function renderLanding(err = '') {
   S.joined = false; renderHeader();
   const params = new URLSearchParams(location.search);
-  const pre = (params.get('room') || '').toUpperCase();
+  let pre = (params.get('room') || '').toUpperCase();
+  if (!pre) { try { pre = sessionStorage.getItem('tb_room') || ''; } catch (e) {} }
   $('#app').innerHTML = `<div class="landing"><div class="panel">
     <h1>Tarkov Bingo</h1><p class="muted" style="margin-top:2px">${t('tagline')}</p>
     <div class="form-row"><label for="nm">${t('yourName')}</label><input type="text" id="nm" maxlength="20" value="${esc(profile.name)}"></div>
@@ -90,7 +100,7 @@ function renderLanding(err = '') {
     <div class="err" id="err">${esc(err)}</div>
     <button class="btn btn-p" style="width:100%" data-act="create">${t('createLobby')}</button>
     <div class="divider">${t('joinLobby')}</div>
-    <div class="join-row"><input type="text" id="jc" maxlength="5" placeholder="${t('roomCode')}" value="${esc(pre)}"><button class="btn" data-act="join">${t('join')}</button></div>
+    <div class="join-row"> <input type="${S.priv ? 'password' : 'text'}" id="jc" maxlength="5" autocomplete="off" placeholder="${t('roomCode')}" value="${esc(pre)}"><button class="btn" data-act="join">${t('join')}</button></div>
   </div></div>`;
 }
 function swatches(cur) {
@@ -158,7 +168,7 @@ async function joinRoom(code) {
 }
 async function enterRoom(code) {
   S.code = code; S.joined = true; S.sel = null; S.noteSel = -1;
-  history.replaceState(null, '', location.pathname + '?room=' + code);
+  syncUrl();
   FB.onDisconnect(rref(`players/${S.uid}/online`)).set(false);
   $('#app').innerHTML = gameShell();
   renderHeader();
@@ -172,7 +182,7 @@ async function enterRoom(code) {
 }
 function leaveLocal(msg) {
   if (S.unsub) S.unsub(); S.unsub = null; S.room = null; S.code = null; S.joined = false;
-  history.replaceState(null, '', location.pathname);
+  syncUrl();
   renderLanding(msg || '');
 }
 async function leaveRoom() {
@@ -329,7 +339,7 @@ function renderBoard() {
       const cls = ['cell', c.free ? 'free' : '', holders.length ? 'has' : '', mine ? 'mine' : '', S.sel === i ? 'sel' : '', pv.m[i] ? 'mark' : ''].join(' ');
       return `<div class="${cls}" data-cell="${i}" style="--mc:${myColor}" title="${esc(E.cellText(c, S.lang))}">
         ${holders.length ? `<span class="fill" style="${cellFill(holders, entsById)}"></span>` : ''}
-        <span class="tx">${esc(E.cellText(c, S.lang))}</span>${pv.n[i] ? '<span class="note-ic">✎</span>' : ''}</div>`;
+        <span class="tx">${esc(E.cellText(c, S.lang))}</span>${pv.n[i] ? `<span class="note">✎ ${esc(pv.n[i])}</span>` : ''}</div>`;
     }).join('')}</div>`;
   setHTML(wrap, html);
 }
@@ -426,8 +436,8 @@ function obsUrl(view) {
 function renderObs() {
   setHTML($('#p-obs'), `<div class="panel-h"><h2>${t('obs')}</h2></div>
     ${['board', 'compact'].map(v => `<div class="obs-row"><span class="small muted">${t(v === 'board' ? 'obsBoard' : 'obsCompact')}</span>
-      <div class="code-row"><input type="text" readonly value="${esc(obsUrl(v))}"><button class="btn btn-s" data-act="copy-obs" data-view="${v}">${t('copy')}</button></div></div>`).join('')}
-    <div class="help">${t('obsHelp')}</div>`, S.code + S.lang);
+      <div class="code-row"><input type="text" readonly value="${esc(S.priv ? obsUrl(v).replace(S.code, MASK) : obsUrl(v))}"><button class="btn btn-s" data-act="copy-obs" data-view="${v}">${t('copy')}</button></div></div>`).join('')}
+    <div class="help">${t('obsHelp')}</div>`, S.code + S.lang + S.priv);
 }
 
 // ---------------- Aufgabenliste (Modal) ----------------
@@ -540,6 +550,16 @@ document.addEventListener('click', async e => {
     case 'join': return joinRoom($('#jc').value);
     case 'theme': { const th = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; document.documentElement.dataset.theme = th; LS.set('tb_theme', th); return; }
     case 'leave': return leaveRoom();
+    case 'private': {
+      S.priv = !S.priv; S.reveal = false; LS.set('tb_private', S.priv); syncUrl(); renderHeader();
+      if (S.joined) render(); else { const j = $('#jc'); if (j) j.type = S.priv ? 'password' : 'text'; }
+      return;
+    }
+    case 'reveal': {
+      if (!S.priv) return;
+      S.reveal = true; renderHeader(); clearTimeout(S.revealT);
+      S.revealT = setTimeout(() => { S.reveal = false; renderHeader(); }, 3000); return;
+    }
     case 'invite': { await copy(location.origin + location.pathname + '?room=' + S.code); return; }
     case 'copy-code': return copy(S.room.board?.code || '');
     case 'copy-obs': return copy(obsUrl(a.dataset.view));
@@ -623,8 +643,7 @@ document.addEventListener('input', e => {
     const p = priv(); const v = e.target.value;
     if (v) p.n[S.sel] = v; else delete p.n[S.sel];
     setPriv(p);
-    const c = document.querySelector(`[data-cell="${S.sel}"]`);
-    if (c && !!v !== !!c.querySelector('.note-ic')) { delete $('#bwrap').dataset.k; renderBoard(); }
+    clearTimeout(S.noteT); S.noteT = setTimeout(renderBoard, 150);
   }
   if (e.target.id === 'task-filter') { S.filter = e.target.value; renderTaskModal(); }
 });
@@ -653,6 +672,7 @@ setInterval(() => {
   try {
     const u = await FB.signIn(); S.uid = u.uid;
   } catch (e) { console.error(e); renderLanding(t('authError') + ' (' + (e.code || e.message) + ')'); return; }
-  const code = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+  let code = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+  if (!code) { try { code = sessionStorage.getItem('tb_room') || ''; } catch (e) {} }
   if (code && profile.name) joinRoom(code);
 })();

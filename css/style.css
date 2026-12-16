@@ -64,7 +64,7 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
 .brand { display: flex; align-items: center; gap: 9px; font-family: var(--font-h); font-weight: 700; font-size: 21px; color: var(--head); text-transform: uppercase; letter-spacing: .07em; }
 .brand svg { width: 24px; height: 24px; color: var(--accent); }
 .hdr-r { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.code-chip { font-family: var(--font-h); font-weight: 700; letter-spacing: .14em; font-size: 18px; color: var(--head); border: 1px solid var(--accent2); padding: 2px 10px; background: var(--panel); }
+.code-chip { cursor: pointer; font-family: var(--font-h); font-weight: 700; letter-spacing: .14em; font-size: 18px; color: var(--head); border: 1px solid var(--accent2); padding: 2px 10px; background: var(--panel); }
 .hc-banner { background: color-mix(in srgb, var(--bad) 22%, var(--panel)); color: var(--head); border-bottom: 1px solid var(--bad); text-align: center; font-family: var(--font-h); font-weight: 700; letter-spacing: .08em; padding: 4px; }
 
 /* ---------- Landing ---------- */
@@ -114,7 +114,10 @@ textarea { width: 100%; resize: vertical; min-height: 70px; }
 .cell.sel { outline: 2px solid var(--accent); outline-offset: -2px; }
 .cell.mark { box-shadow: inset 0 0 0 3px var(--mc, var(--accent)); }
 .cell.mark::before { content: '★'; position: absolute; top: 2px; left: 5px; z-index: 3; color: var(--mc, var(--accent)); font-size: 13px; text-shadow: 0 0 3px #000; }
-.cell .note-ic { position: absolute; bottom: 2px; right: 5px; z-index: 3; font-size: 12px; opacity: .85; }
+.cell { flex-direction: column; }
+.cell .note { position: relative; z-index: 2; margin-top: 5px; max-width: 100%; font-size: .82em; font-style: italic; color: #f1dd9c; text-shadow: 0 1px 2px rgba(0,0,0,.8);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; border-top: 1px dashed rgba(241,221,156,.45); padding-top: 3px; }
+:root[data-theme="light"] .cell:not(.has) .note { color: #7d6a33; text-shadow: none; }
 .cell.free { color: var(--muted); font-style: italic; }
 .cell.win-line { box-shadow: inset 0 0 0 3px var(--head); }
 :root[data-theme="light"] .cell.has .tx { color: #111; text-shadow: 0 0 3px rgba(255,255,255,.7); }

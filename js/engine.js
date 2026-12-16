@@ -1,0 +1,292 @@
+// Tarkov Bingo – reine Logik (kein DOM, kein Firebase) → in Node testbar
+import { TASKS, MAPS, OUTFITS_CLASSIC, OUTFITS_ALL } from './tasks.js';
+
+export const LEVELS = ['n', 'g', 'e'];
+export const TASK_BY_ID = Object.fromEntries(TASKS.map(t => [t.id, t]));
+export const COLORS = {
+  green: '#4caf50', blue: '#2f80ed', red: '#e53935', purple: '#8e44ad', pink: '#ec407a',
+  orange: '#fb8c00', yellow: '#fdd835', cyan: '#26c6da', white: '#f2f2f2', grey: '#9e9e9e',
+};
+export const COLOR_IDS = Object.keys(COLORS);
+export const MAX_PLAYERS = 8;
+export const SIZES = [3, 4, 5, 6, 7];
+
+export const DEFAULT_SETTINGS = {
+  mode: 'normal', win: 'line', size: 5, skill: 'n', duration: 120,
+  maps: MAPS.map(m => m.id), laby: false, hardcore: 0, events: false,
+  outfits: 'classic', outfitList: OUTFITS_ALL.slice(), teams: 0,
+  teamColors: { 1: 'green', 2: 'red', 3: 'blue', 4: 'yellow' }, teamNames: {},
+  custom: false, customTasks: [],
+};
+
+// ---------- Zufall ----------
+export function hashStr(str) {
+  let h1 = 0xdeadbeef ^ 0, h2 = 0x41c6ce57 ^ 0;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0) * 4294967296 + (h1 >>> 0);
+}
+export function rng(seedStr) {
+  let a = hashStr(String(seedStr)) >>> 0;
+  return () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export function randomCode(len = 5, rand = Math.random) {
+  let s = ''; for (let i = 0; i < len; i++) s += ALPH[Math.floor(rand() * ALPH.length)]; return s;
+}
+function shuffle(arr, rand) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+// ---------- Aufgaben-Auswahl ----------
+export function normalizeSettings(s) {
+  const o = { ...DEFAULT_SETTINGS, ...(s || {}) };
+  o.size = Math.min(7, Math.max(3, +o.size || 5));
+  if (!LEVELS.includes(o.skill)) o.skill = 'n';
+  o.duration = Math.max(5, +o.duration || 120);
+  o.maps = Array.isArray(o.maps) ? o.maps.filter(m => MAPS.some(x => x.id === m)) : [];
+  o.hardcore = +o.hardcore || 0;
+  o.teams = [0, 2, 3, 4].includes(+o.teams) ? +o.teams : 0;
+  o.customTasks = Array.isArray(o.customTasks) ? o.customTasks : [];
+  o.outfitList = Array.isArray(o.outfitList) && o.outfitList.length ? o.outfitList : OUTFITS_ALL.slice();
+  o.teamColors = { ...DEFAULT_SETTINGS.teamColors, ...(o.teamColors || {}) };
+  o.teamNames = o.teamNames || {};
+  return o;
+}
+
+export function isEligible(t, s) {
+  if (LEVELS.indexOf(t.lvl || 'n') > LEVELS.indexOf(s.skill)) return false;
+  if (t.maps && !t.maps.some(m => s.maps.includes(m))) return false;
+  if (t.laby && !(s.laby && s.maps.includes('shoreline'))) return false;
+  if (t.event && !s.events) return false;
+  if (t.flea && s.hardcore > 0) return false;
+  if (t.minTime && s.duration < t.minTime) return false;
+  if (t.minMaps && s.maps.length < t.minMaps) return false;
+  return true;
+}
+export function eligibleTasks(settings) {
+  const s = normalizeSettings(settings);
+  return TASKS.filter(t => isEligible(t, s));
+}
+
+function roundNice(x) {
+  if (x >= 40) return Math.round(x / 5) * 5;
+  return Math.max(1, Math.round(x));
+}
+export function taskValues(t, s, rand) {
+  const v = {};
+  if (t.v) for (const [k, byLvl] of Object.entries(t.v)) {
+    let val = byLvl[s.skill] ?? byLvl.n;
+    if (t.total) val = roundNice(val * s.duration / 120);
+    v[k] = val;
+  }
+  if (t.outfit) {
+    const list = s.outfits === 'all' ? s.outfitList : OUTFITS_CLASSIC;
+    v.o = list[Math.floor(rand() * list.length)] || OUTFITS_CLASSIC[0];
+  }
+  return v;
+}
+
+// Board erzeugen. Reihenfolge hängt NICHT von der Größe ab → ein größeres Board
+// enthält alle Aufgaben des kleineren (Skalieren behält Aufgaben).
+export function generateBoard(settings, seed, layout = '') {
+  const s = normalizeSettings(settings);
+  const N = s.size * s.size;
+  const pool = eligibleTasks(s).map(t => ({ kind: 'task', t }));
+  if (s.custom) s.customTasks.forEach((c, i) => c && c.text && pool.push({ kind: 'custom', c, key: 'c' + i }));
+  const keyOf = p => p.kind === 'task' ? p.t.id : 'custom:' + p.c.text;
+  pool.sort((a, b) => keyOf(a) < keyOf(b) ? -1 : 1);
+  const orderSeed = [seed, s.skill, s.maps.join(','), s.laby, s.events, s.hardcore, s.duration, s.custom].join('|');
+  let order = shuffle(pool, rng(orderSeed));
+  const warnings = [];
+  if (order.length < N) {
+    // Zu wenige Aufgaben für dieses Level → schwerere Aufgaben (mit Werten des gewählten Levels) auffüllen
+    const higher = TASKS.filter(t => !isEligible(t, s) && isEligible(t, { ...s, skill: 'e' }))
+      .sort((a, b) => a.id < b.id ? -1 : 1).map(t => ({ kind: 'task', t }));
+    if (higher.length) warnings.push({ key: 'filledHigher', n: Math.min(higher.length, N - order.length) });
+    order = order.concat(shuffle(higher, rng(orderSeed + '|higher')));
+  }
+  const picked = order.slice(0, N);
+  if (picked.length < N) warnings.push({ key: 'notEnough', n: picked.length, need: N });
+  const cells = picked.map(p => {
+    if (p.kind === 'custom') return { c: p.c.text };
+    const v = taskValues(p.t, s, rng(seed + '|v|' + p.t.id));
+    return Object.keys(v).length ? { id: p.t.id, v } : { id: p.t.id };
+  });
+  while (cells.length < N) cells.push({ free: true });
+  const pos = shuffle([...Array(N).keys()], rng(seed + '|layout|' + layout + '|' + N));
+  const placed = pos.map(i => cells[i]);
+  return { seed, layout, size: s.size, cells: placed, code: encodeCode(s, seed, layout), warnings, pool: pool.length };
+}
+
+// ---------- Board-Code ----------
+export function encodeCode(settings, seed, layout = '') {
+  const s = normalizeSettings(settings);
+  const mask = MAPS.reduce((acc, m, i) => s.maps.includes(m.id) ? acc | (1 << i) : acc, 0);
+  const flags = (s.laby ? 1 : 0) | (s.events ? 2 : 0) | (s.hardcore === 1 ? 4 : 0) | (s.hardcore === 2 ? 8 : 0) | (s.outfits === 'all' ? 16 : 0) | (s.custom ? 32 : 0);
+  return `${s.size}${s.skill.toUpperCase()}-${mask.toString(36).toUpperCase()}-${flags.toString(36).toUpperCase()}-${s.duration}-${seed}${layout ? '.' + layout : ''}`;
+}
+export function decodeCode(code) {
+  const m = String(code || '').trim().toUpperCase().match(/^([3-7])([NGE])-([0-9A-Z]+)-([0-9A-Z]+)-(\d+)-([A-Z0-9]+)(?:\.([A-Z0-9]+))?$/);
+  if (!m) return null;
+  const mask = parseInt(m[3], 36), flags = parseInt(m[4], 36);
+  return {
+    settings: {
+      size: +m[1], skill: m[2].toLowerCase(),
+      maps: MAPS.filter((_, i) => mask & (1 << i)).map(x => x.id),
+      laby: !!(flags & 1), events: !!(flags & 2), hardcore: flags & 8 ? 2 : flags & 4 ? 1 : 0,
+      outfits: flags & 16 ? 'all' : 'classic', custom: !!(flags & 32), duration: +m[5],
+    },
+    seed: m[6], layout: m[7] || '',
+  };
+}
+
+// ---------- Text ----------
+export function cellText(cell, lang = 'de') {
+  if (!cell) return '';
+  if (cell.free) return { de: 'Freies Feld', en: 'Free space', fr: 'Case libre' }[lang] || 'Free';
+  if (cell.c) return cell.c;
+  const t = TASK_BY_ID[cell.id];
+  if (!t) return '?' + cell.id;
+  return fillText(t.t[lang] || t.t.en || t.t.de, cell.v || {});
+}
+export function fillText(tpl, v) {
+  const n = v.n;
+  return tpl
+    .replace(/\[([^\]|]*)\|([^\]]*)\]/g, (_, one, many) => (n === 1 ? one : many))
+    .replace(/\{(\w)\}/g, (_, k) => v[k] ?? '');
+}
+
+// ---------- Timer ----------
+// timer: { dur (ms), acc (ms bereits gelaufen), start (Serverzeit ms | null), endedAt (ms | null) }
+export function timerRemaining(timer, now) {
+  if (!timer) return null;
+  if (timer.endedAt) return 0;
+  const run = timer.start != null ? Math.max(0, now - timer.start) : 0;
+  return Math.max(0, (timer.dur || 0) - (timer.acc || 0) - run);
+}
+export function timerEndAt(timer, now) {
+  if (!timer) return null;
+  if (timer.endedAt) return timer.endedAt;
+  if (timer.start != null) {
+    const end = timer.start + (timer.dur || 0) - (timer.acc || 0);
+    if (now >= end) return end;
+  }
+  return null;
+}
+
+// ---------- Auswertung ----------
+export function teamOf(p, teams) {
+  const t = +(p && p.team) || 1;
+  return t >= 1 && t <= teams ? t : 1;
+}
+export function entitiesFor(room) {
+  const s = normalizeSettings(room.settings);
+  const players = room.players || {};
+  if (s.mode === 'coop') return [{ id: 'all', kind: 'all', color: 'cyan', members: Object.keys(players) }];
+  if (s.teams > 0) {
+    return [...Array(s.teams).keys()].map(i => {
+      const k = i + 1;
+      return { id: 'team' + k, kind: 'team', team: k, name: s.teamNames[k] || '', color: s.teamColors[k] || COLOR_IDS[i],
+        members: Object.keys(players).filter(u => teamOf(players[u], s.teams) === k) };
+    });
+  }
+  return Object.entries(players)
+    .sort((a, b) => (a[1].joined || 0) - (b[1].joined || 0))
+    .map(([uid, p]) => ({ id: uid, kind: 'player', name: p.name, color: p.color, members: [uid] }));
+}
+export function entityOf(room, uid) {
+  const s = normalizeSettings(room.settings);
+  if (s.mode === 'coop') return 'all';
+  if (s.teams > 0) return 'team' + teamOf(room.players?.[uid], s.teams);
+  return uid;
+}
+
+function linesFor(size) {
+  const L = [];
+  for (let r = 0; r < size; r++) L.push([...Array(size).keys()].map(c => r * size + c));
+  for (let c = 0; c < size; c++) L.push([...Array(size).keys()].map(r => r * size + c));
+  L.push([...Array(size).keys()].map(i => i * size + i));
+  L.push([...Array(size).keys()].map(i => i * size + (size - 1 - i)));
+  return L;
+}
+
+// Liefert pro Feld, wer es hat, und pro Entity Punkte; bestimmt Sieger rein aus Zeitstempeln.
+export function computeResults(room, now = Date.now()) {
+  const s = normalizeSettings(room.settings);
+  const board = room.board;
+  if (!board || !board.cells) return { cells: [], entities: [], winner: null, ended: false };
+  const size = board.size, N = size * size;
+  const endAt = timerEndAt(room.timer, now);
+  const ents = entitiesFor(room);
+  const eIdx = Object.fromEntries(ents.map((e, i) => [e.id, i]));
+  const times = ents.map(() => Array(N).fill(Infinity));
+  const cells = [];
+  for (let i = 0; i < N; i++) {
+    const raw = (room.checks && room.checks[i]) || {};
+    const list = Object.entries(raw)
+      .filter(([u, ts]) => typeof ts === 'number' && (endAt == null || ts <= endAt))
+      .map(([u, ts]) => ({ uid: u, ts, ent: entityOf(room, u) }))
+      .filter(x => x.ent in eIdx)
+      .sort((a, b) => a.ts - b.ts);
+    let holders = [];
+    if (s.mode === 'lockout') {
+      if (list.length) holders = [list[0].ent];
+      if (list.length) times[eIdx[list[0].ent]][i] = list[0].ts;
+    } else {
+      for (const x of list) {
+        const k = eIdx[x.ent];
+        if (times[k][i] === Infinity) { times[k][i] = x.ts; holders.push(x.ent); }
+      }
+    }
+    cells.push({ holders, checks: list });
+  }
+  const lines = linesFor(size);
+  const majority = Math.floor(N / 2) + 1;
+  const stats = ents.map((e, k) => {
+    const t = times[k];
+    const got = t.filter(x => x < Infinity).sort((a, b) => a - b);
+    const lineTimes = lines.map(L => Math.max(...L.map(i => t[i])));
+    const doneLines = lineTimes.filter(x => x < Infinity).length;
+    return {
+      ...e, count: got.length, lines: doneLines,
+      lineAt: Math.min(...lineTimes),
+      blackoutAt: got.length === N ? got[N - 1] : Infinity,
+      majorityAt: got.length >= majority ? got[majority - 1] : Infinity,
+      lastAt: got.length ? got[got.length - 1] : Infinity,
+    };
+  });
+  const firstBy = key => {
+    let best = null;
+    for (const e of stats) if (e[key] < Infinity && (!best || e[key] < best[key])) best = e;
+    return best ? { id: best.id, at: best[key] } : null;
+  };
+  let winner = null;
+  const goal = s.mode === 'lockout' ? 'majority' : s.win;
+  if (goal === 'line') winner = firstBy('lineAt');
+  else if (goal === 'blackout') winner = firstBy('blackoutAt');
+  else if (goal === 'majority') winner = firstBy('majorityAt');
+  if (winner) winner.reason = goal;
+  const ended = endAt != null;
+  if (!winner && ended && s.mode !== 'coop') {
+    // Zeit abgelaufen → meiste Felder, bei Gleichstand wer früher fertig war
+    const ranked = stats.filter(e => e.count > 0).sort((a, b) => b.count - a.count || a.lastAt - b.lastAt);
+    if (ranked.length) {
+      const tie = ranked.length > 1 && ranked[1].count === ranked[0].count && ranked[1].lastAt === ranked[0].lastAt;
+      winner = tie ? { id: null, reason: 'draw' } : { id: ranked[0].id, at: endAt, reason: 'time' };
+    }
+  }
+  if (!winner && ended && s.mode === 'coop') winner = { id: null, reason: 'coopFail' };
+  return { cells, entities: stats, winner, ended, endAt, majority };
+}

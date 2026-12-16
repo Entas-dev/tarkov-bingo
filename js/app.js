@@ -1,0 +1,658 @@
+// Tarkov Bingo – Haupt-App (Lobby, Board, Einstellungen, Timer)
+import * as FB from './fb.js';
+import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js';
+import * as E from './engine.js';
+import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+const BOARD_KEYS = ['size', 'skill', 'maps', 'laby', 'hardcore', 'events', 'outfits', 'outfitList', 'duration', 'custom', 'customTasks'];
+const DURATIONS = [15, 30, 60, 120, 180, 240];
+const FS = { 3: '17px', 4: '15px', 5: '14px', 6: '12.5px', 7: '11.5px' };
+
+const S = {
+  lang: detectLang(), t: null, uid: null, code: null, room: null, sel: null, unsub: null,
+  joined: false, res: null, endedSeen: false, filter: '', modal: false, noteSel: -1,
+};
+S.t = makeT(S.lang);
+let profile = LS.get('tb_profile', { name: '', color: 'green' });
+document.documentElement.dataset.theme = LS.get('tb_theme', 'dark');
+
+const t = (k, v) => S.t(k, v);
+const isHost = () => !!(S.room && S.room.host === S.uid);
+const settings = () => E.normalizeSettings(S.room && S.room.settings);
+const roomPath = p => `rooms/${S.code}${p ? '/' + p : ''}`;
+const rref = p => FB.ref(FB.db, roomPath(p));
+const colorHex = c => E.COLORS[c] || c || '#888';
+
+function toast(msg) {
+  const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg;
+  document.body.appendChild(el); setTimeout(() => el.remove(), 2600);
+}
+function tipPop(btn, text) {
+  document.querySelectorAll('.tip-pop').forEach(x => x.remove());
+  const el = document.createElement('div'); el.className = 'tip-pop'; el.textContent = text;
+  document.body.appendChild(el);
+  const r = btn.getBoundingClientRect();
+  el.style.left = Math.min(window.innerWidth - el.offsetWidth - 8, r.left) + 'px';
+  el.style.top = (r.bottom + 6) + 'px';
+  setTimeout(() => document.addEventListener('click', () => el.remove(), { once: true }), 0);
+}
+// innerHTML nur setzen, wenn sich etwas geändert hat und der Nutzer nicht gerade in einem Feld tippt
+function setHTML(el, html, key) {
+  if (!el) return false;
+  const k = key ?? html;
+  if (el.dataset.k === k) return false;
+  const a = document.activeElement;
+  if (a && el.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type !== 'checkbox') return false;
+  el.innerHTML = html; el.dataset.k = k; return true;
+}
+document.addEventListener('focusout', () => setTimeout(() => S.room && render(), 0));
+
+// ---------------- Header ----------------
+const LOGO = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/><path d="M5 5l2 2M17 11l2 2M11 17l2 2" stroke-width="2.4"/></svg>`;
+function renderHeader() {
+  const inRoom = !!S.code && S.joined;
+  $('#hdr').innerHTML = `<div class="top-row">
+    <div class="brand">${LOGO}<span>Tarkov Bingo</span></div>
+    <div class="hdr-r">
+      ${inRoom ? `<span class="muted small">${t('lobby')}</span><span class="code-chip">${esc(S.code)}</span>
+        <button class="btn btn-s" data-act="invite">${t('invite')}</button>
+        <button class="btn btn-s" data-act="tasks">${t('taskList')}</button>` : ''}
+      <select id="lang-sel" aria-label="${t('language')}">${LANGS.map(l => `<option value="${l.id}" ${l.id === S.lang ? 'selected' : ''}>${l.label}</option>`).join('')}</select>
+      <button class="btn btn-s" data-act="theme">${t('theme')}</button>
+      ${inRoom ? `<button class="btn btn-s btn-d" data-act="leave">${t('leave')}</button>` : ''}
+    </div></div>`;
+}
+document.addEventListener('change', e => {
+  if (e.target.id === 'lang-sel') {
+    S.lang = e.target.value; LS.set('tb_lang', S.lang); S.t = makeT(S.lang);
+    document.documentElement.lang = S.lang;
+    document.querySelectorAll('[data-k]').forEach(el => delete el.dataset.k);
+    if ($('#modal-root')) $('#modal-root').innerHTML = '';
+    renderHeader(); S.joined ? render() : renderLanding();
+  }
+});
+
+// ---------------- Landing ----------------
+function renderLanding(err = '') {
+  S.joined = false; renderHeader();
+  const params = new URLSearchParams(location.search);
+  const pre = (params.get('room') || '').toUpperCase();
+  $('#app').innerHTML = `<div class="landing"><div class="panel">
+    <h1>Tarkov Bingo</h1><p class="muted" style="margin-top:2px">${t('tagline')}</p>
+    <div class="form-row"><label for="nm">${t('yourName')}</label><input type="text" id="nm" maxlength="20" value="${esc(profile.name)}"></div>
+    <div class="form-row"><label>${t('yourColor')}</label><div class="swatches" id="sws">${swatches(profile.color)}</div></div>
+    <div class="err" id="err">${esc(err)}</div>
+    <button class="btn btn-p" style="width:100%" data-act="create">${t('createLobby')}</button>
+    <div class="divider">${t('joinLobby')}</div>
+    <div class="join-row"><input type="text" id="jc" maxlength="5" placeholder="${t('roomCode')}" value="${esc(pre)}"><button class="btn" data-act="join">${t('join')}</button></div>
+  </div></div>`;
+}
+function swatches(cur) {
+  const names = COLOR_NAMES[S.lang] || COLOR_NAMES.en;
+  return E.COLOR_IDS.map(c => `<button class="sw ${c === cur ? 'on' : ''}" data-color="${c}" title="${names[c]}" aria-label="${names[c]}" style="background:${E.COLORS[c]}"></button>`).join('');
+}
+function readProfile() {
+  const name = ($('#nm')?.value || '').trim();
+  if (!name) { $('#err').textContent = t('nameRequired'); return false; }
+  profile.name = name; LS.set('tb_profile', profile); return true;
+}
+
+// ---------------- Lobby erstellen / beitreten ----------------
+function boardData(s, seed, layout) {
+  const b = E.generateBoard(s, seed, layout);
+  return { seed: b.seed, layout: b.layout || '', size: b.size, cells: b.cells, code: b.code, warnings: b.warnings || [], pool: b.pool };
+}
+function autoTeam(players, s) {
+  if (!s.teams) return 1;
+  const cnt = Array(s.teams + 1).fill(0);
+  Object.values(players || {}).forEach(p => cnt[E.teamOf(p, s.teams)]++);
+  let best = 1; for (let k = 2; k <= s.teams; k++) if (cnt[k] < cnt[best]) best = k;
+  return best;
+}
+async function createRoom() {
+  if (!readProfile()) return;
+  if (!S.uid) { $('#err').textContent = t('connecting'); return; }
+  $('#err').textContent = t('connecting');
+  try {
+    let code = E.randomCode(5);
+    for (let i = 0; i < 6; i++) { if (!(await FB.get(FB.ref(FB.db, 'rooms/' + code))).exists()) break; code = E.randomCode(5); }
+    const s = { ...E.DEFAULT_SETTINGS };
+    const p = `rooms/${code}/`;
+    await FB.update(FB.ref(FB.db), {
+      [p + 'host']: S.uid,
+      [p + 'created']: FB.serverTimestamp(),
+      [p + 'settings']: s,
+      [p + 'board']: boardData(s, E.randomCode(5), ''),
+      [p + 'timer']: { dur: s.duration * 60000, acc: 0 },
+      [p + 'players/' + S.uid]: { name: profile.name, color: profile.color, team: 1, online: true, joined: FB.serverTimestamp() },
+    });
+    await enterRoom(code);
+  } catch (e) { console.error(e); $('#err').textContent = 'Error: ' + e.message; }
+}
+async function joinRoom(code) {
+  code = (code || '').trim().toUpperCase();
+  if (!code) return;
+  if (!readProfile()) return;
+  if (!S.uid) { $('#err').textContent = t('connecting'); return; }
+  $('#err').textContent = t('connecting');
+  try {
+    const snap = await FB.get(FB.ref(FB.db, 'rooms/' + code));
+    if (!snap.exists()) { $('#err').textContent = t('roomNotFound'); return; }
+    const room = snap.val(); const players = room.players || {};
+    if (!players[S.uid] && Object.keys(players).length >= E.MAX_PLAYERS) { $('#err').textContent = t('lobbyFull'); return; }
+    const s = E.normalizeSettings(room.settings);
+    const me = players[S.uid];
+    await FB.update(FB.ref(FB.db, `rooms/${code}/players/${S.uid}`), {
+      name: profile.name, color: profile.color, online: true,
+      team: me ? (me.team || 1) : autoTeam(players, s),
+      joined: me && me.joined ? me.joined : FB.serverTimestamp(),
+    });
+    await enterRoom(code);
+  } catch (e) { console.error(e); $('#err').textContent = 'Error: ' + e.message; }
+}
+async function enterRoom(code) {
+  S.code = code; S.joined = true; S.sel = null; S.noteSel = -1;
+  history.replaceState(null, '', location.pathname + '?room=' + code);
+  FB.onDisconnect(rref(`players/${S.uid}/online`)).set(false);
+  $('#app').innerHTML = gameShell();
+  renderHeader();
+  if (S.unsub) S.unsub();
+  S.unsub = FB.onValue(rref(), snap => {
+    const room = snap.val();
+    if (!room) { leaveLocal(t('roomNotFound')); return; }
+    if (!room.players || !room.players[S.uid]) { leaveLocal(t('kicked')); return; }
+    S.room = room; render();
+  });
+}
+function leaveLocal(msg) {
+  if (S.unsub) S.unsub(); S.unsub = null; S.room = null; S.code = null; S.joined = false;
+  history.replaceState(null, '', location.pathname);
+  renderLanding(msg || '');
+}
+async function leaveRoom() {
+  const code = S.code;
+  if (S.unsub) S.unsub(); S.unsub = null;
+  try { await FB.remove(FB.ref(FB.db, `rooms/${code}/players/${S.uid}`)); } catch (e) { console.warn(e); }
+  leaveLocal('');
+}
+FB.onValue(FB.ref(FB.db, '.info/connected'), snap => {
+  if (snap.val() === true && S.joined && S.code && S.uid) {
+    FB.onDisconnect(rref(`players/${S.uid}/online`)).set(false);
+    FB.set(rref(`players/${S.uid}/online`), true).catch(() => {});
+  }
+});
+
+// ---------------- Spiel-Ansicht ----------------
+function gameShell() {
+  return `<div id="hcb"></div><div class="layout">
+    <aside class="side-l"><div class="panel" id="p-set"></div></aside>
+    <main><div id="winbox"></div><div class="timer-bar" id="tbar"></div>
+      <div class="board-wrap" id="bwrap"></div><div class="hint" id="hint"></div></main>
+    <aside class="side-r">
+      <div class="panel detail" id="p-det"><div id="d-top"></div>
+        <div id="d-notes-wrap" class="hidden"><div class="set-row" style="margin:10px 0 0"><div class="lbl" id="d-notes-l"></div>
+        <textarea id="d-notes" maxlength="500"></textarea></div></div></div>
+      <div class="panel" id="p-score"></div>
+      <div class="panel" id="p-pl"></div>
+      <div class="panel" id="p-obs"></div>
+    </aside></div><div id="modal-root"></div>`;
+}
+
+function privKey() { return `tb_priv_${S.code}_${S.room?.board?.code || ''}`; }
+function priv() { return LS.get(privKey(), { m: {}, n: {} }); }
+function setPriv(p) { LS.set(privKey(), p); }
+
+function render() {
+  if (!S.room) return;
+  const now = FB.serverNow();
+  S.res = E.computeResults(S.room, now);
+  renderHC(); renderSettings(); renderTimer(); renderBoard(); renderWinner(); renderDetail(); renderScore(); renderPlayers(); renderObs();
+  $('#hint').textContent = t('hint');
+  if (S.modal) renderTaskModal();
+}
+
+function renderHC() {
+  const s = settings();
+  setHTML($('#hcb'), s.hardcore ? `<div class="hc-banner">${t(s.hardcore === 2 ? 'hcBanner2' : 'hcBanner1')}</div>` : '');
+}
+
+function seg(name, opts, cur, dis) {
+  return `<div class="seg">${opts.map(([v, label]) => `<button class="seg-b ${String(v) === String(cur) ? 'on' : ''}" data-set="${name}" data-val="${esc(v)}" ${dis ? 'disabled' : ''}>${esc(label)}</button>`).join('')}</div>`;
+}
+function renderSettings() {
+  const s = settings(), host = isHost(), dis = !host;
+  const b = S.room.board || {};
+  const key = JSON.stringify([s, host, S.lang, b.code, b.warnings, b.pool]);
+  const names = COLOR_NAMES[S.lang] || COLOR_NAMES.en;
+  const modeHelp = { normal: 'modeHelpNormal', coop: 'modeHelpCoop', lockout: 'modeHelpLockout' }[s.mode];
+  const N = s.size * s.size;
+  const durCustom = !DURATIONS.includes(s.duration);
+  const teamRows = s.teams ? [...Array(s.teams).keys()].map(i => {
+    const k = i + 1;
+    return `<div style="display:flex;gap:6px;margin-top:6px;align-items:center"><span class="dot" style="background:${colorHex(s.teamColors[k])}"></span>
+      <input type="text" data-team-name="${k}" placeholder="${t('team')} ${k}" value="${esc(s.teamNames[k] || '')}" ${dis ? 'disabled' : ''} style="flex:1;min-width:0">
+      <select data-team-color="${k}" ${dis ? 'disabled' : ''}>${E.COLOR_IDS.map(c => `<option value="${c}" ${c === s.teamColors[k] ? 'selected' : ''}>${names[c]}</option>`).join('')}</select></div>`;
+  }).join('') : '';
+  const warns = (b.warnings || []).map(w => `<div class="warn">${esc(t('warn_' + w.key, w))}</div>`).join('');
+  setHTML($('#p-set'), `
+    <div class="panel-h"><h2>${t('settings')}</h2>${host ? `<span class="badge">${t('host')}</span>` : ''}</div>
+    ${host ? '' : `<div class="host-note">${t('hostOnly')}</div>`}
+    <div class="set-row"><div class="lbl">${t('mode')}</div>
+      ${seg('mode', [['normal', t('modeNormal')], ['coop', t('modeCoop')], ['lockout', t('modeLockout')]], s.mode, dis)}
+      <div class="help">${t(modeHelp)}</div></div>
+    <div class="set-row"><div class="lbl">${t('win')}</div>
+      ${s.mode === 'lockout' ? `<div class="help">${t('majorityInfo', { n: Math.floor(N / 2) + 1 })}</div>`
+        : seg('win', [['line', t('winLine')], ['blackout', t('winBlackout')], ['most', t('winMost')]], s.win, dis) + `<div class="help">${t('winHelp')}</div>`}</div>
+    <div class="set-row"><div class="lbl">${t('size')}</div>${seg('size', E.SIZES.map(n => [n, n + '×' + n]), s.size, dis)}</div>
+    <div class="set-row"><div class="lbl">${t('skill')}</div>${seg('skill', E.LEVELS.map(l => [l, t('skill_' + l)]), s.skill, dis)}</div>
+    <div class="set-row"><div class="lbl">${t('duration')}</div>
+      ${seg('duration', DURATIONS.map(m => [m, m < 60 ? m + ' ' + t('minutes') : (m / 60) + ' h']), s.duration, dis)}
+      <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="small muted">${t('custom')}:</span>
+        <input type="number" id="dur-custom" min="5" max="720" step="5" value="${durCustom ? s.duration : ''}" placeholder="${s.duration}" style="width:90px" ${dis ? 'disabled' : ''}><span class="small muted">${t('minutes')}</span></div></div>
+    <div class="set-row"><div class="lbl">${t('maps')}
+        ${host ? `<button class="btn btn-s" data-act="maps-all" style="margin-left:auto">${t('all')}</button>` : ''}</div>
+      <div class="chips">${MAPS.map(m => `<button class="chip ${s.maps.includes(m.id) ? 'on' : ''}" data-map="${m.id}" ${dis ? 'disabled' : ''}>${esc(m.name)}</button>`).join('')}</div>
+      <label class="tog" style="margin-top:8px" title="${t('labyHelp')}"><input type="checkbox" data-set-bool="laby" ${s.laby ? 'checked' : ''} ${dis || !s.maps.includes('shoreline') ? 'disabled' : ''}> ${t('laby')}</label>
+      ${s.maps.includes('shoreline') ? '' : `<div class="help">${t('labyHelp')}</div>`}</div>
+    <div class="set-row"><div class="lbl">${t('hardcore')} <button class="info" data-act="hc-info" aria-label="Info">i</button></div>
+      ${seg('hardcore', [[0, t('hc0')], [1, t('hc1')], [2, t('hc2')]], s.hardcore, dis)}</div>
+    <div class="set-row"><label class="tog"><input type="checkbox" data-set-bool="events" ${s.events ? 'checked' : ''} ${dis ? 'disabled' : ''}> ${t('events')}</label></div>
+    <div class="set-row"><div class="lbl">${t('outfits')}</div>
+      ${seg('outfits', [['classic', t('outfitsClassic')], ['all', t('outfitsAll')]], s.outfits, dis)}
+      ${s.outfits === 'all' ? `<div class="help">${t('outfitList')}</div><textarea id="outfit-list" rows="5" ${dis ? 'disabled' : ''}>${esc(s.outfitList.join('\n'))}</textarea>` : ''}</div>
+    <div class="set-row"><div class="lbl">${t('teams')}</div>
+      ${seg('teams', [[0, t('teamsOff')], [2, '2'], [3, '3'], [4, '4']], s.teams, dis)}${teamRows}</div>
+    <div class="set-row"><div class="lbl">${t('boardCode')}</div>
+      <div class="code-row"><input type="text" id="code-in" value="${esc(b.code || '')}" ${dis ? 'disabled' : ''}>
+        ${host ? `<button class="btn btn-s" data-act="load-code">${t('loadCode')}</button>` : `<button class="btn btn-s" data-act="copy-code">${t('copy')}</button>`}</div>
+      <div class="help">${t('poolInfo', { n: b.pool ?? '–' })}</div>${warns}</div>
+    ${host ? `<div class="btn-row"><button class="btn" data-act="new-board">${t('newBoard')}</button>
+      <button class="btn" data-act="shuffle">${t('shuffle')}</button>
+      <button class="btn btn-p" data-act="new-game">${t('newGame')}</button></div>` : ''}
+  `, key);
+}
+
+function fmtTime(ms) {
+  if (ms == null) return '--:--:--';
+  const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+  return `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}`;
+}
+function timerState() {
+  const tm = S.room.timer || {};
+  const now = FB.serverNow();
+  const rem = E.timerRemaining(tm, now);
+  const ended = !!tm.endedAt || (tm.start != null && rem <= 0);
+  const running = tm.start != null && !ended;
+  const started = running || (tm.acc || 0) > 0 || ended;
+  return { tm, rem, ended, running, started };
+}
+function renderTimer() {
+  const st = timerState(), host = isHost(), s = settings();
+  const label = st.ended ? t('timeUp') : st.running ? '' : st.started ? t('paused') : t('notStarted');
+  const modeName = t({ normal: 'modeNormal', coop: 'modeCoop', lockout: 'modeLockout' }[s.mode]);
+  const key = JSON.stringify([label, host, st.running, st.ended, st.started, S.lang, modeName, s.size, s.skill]);
+  setHTML($('#tbar'), `<span class="timer" id="tt">${fmtTime(st.rem)}</span>
+    <span class="timer-state" id="tst">${esc(label)}</span>
+    <span class="mode-tag">${esc(modeName)} · ${s.size}×${s.size} · ${t('skill_' + s.skill)}</span>
+    ${host ? `<div class="timer-ctrl">
+      ${st.ended ? '' : st.running ? `<button class="btn" data-act="t-pause">${t('pause')}</button>`
+        : `<button class="btn btn-p" data-act="t-start">${st.started ? t('resume') : t('start')}</button>`}
+      <button class="btn" data-act="t-reset">${t('reset')}</button></div>` : ''}`, key);
+  const tt = $('#tt'); if (tt) { tt.textContent = fmtTime(st.rem); tt.classList.toggle('low', st.rem != null && st.rem < 5 * 60000 && st.started); }
+}
+
+function cellFill(holders, entsById) {
+  if (!holders.length) return '';
+  const cols = holders.map(h => colorHex(entsById[h]?.color));
+  if (cols.length === 1) return `background:${cols[0]}`;
+  const step = 100 / cols.length;
+  return `background:linear-gradient(135deg,${cols.map((c, i) => `${c} ${i * step}% ${(i + 1) * step}%`).join(',')})`;
+}
+function renderBoard() {
+  const b = S.room.board;
+  const wrap = $('#bwrap');
+  if (!b || !b.cells) { setHTML(wrap, `<div class="empty">${t('noBoard')}</div>`); return; }
+  const res = S.res, myEnt = E.entityOf(S.room, S.uid);
+  const entsById = Object.fromEntries(res.entities.map(e => [e.id, e]));
+  const pv = priv(), me = S.room.players[S.uid] || {};
+  const myColor = colorHex(me.color);
+  const html = `<div class="board" style="grid-template-columns:repeat(${b.size},1fr);--fs:${FS[b.size]};max-width:min(100%, calc(100vh - 150px));margin:0 auto">
+    ${b.cells.map((c, i) => {
+      const holders = res.cells[i]?.holders || [];
+      const mine = !!(S.room.checks && S.room.checks[i] && S.room.checks[i][S.uid]);
+      const cls = ['cell', c.free ? 'free' : '', holders.length ? 'has' : '', mine ? 'mine' : '', S.sel === i ? 'sel' : '', pv.m[i] ? 'mark' : ''].join(' ');
+      return `<div class="${cls}" data-cell="${i}" style="--mc:${myColor}" title="${esc(E.cellText(c, S.lang))}">
+        ${holders.length ? `<span class="fill" style="${cellFill(holders, entsById)}"></span>` : ''}
+        <span class="tx">${esc(E.cellText(c, S.lang))}</span>${pv.n[i] ? '<span class="note-ic">✎</span>' : ''}</div>`;
+    }).join('')}</div>`;
+  setHTML(wrap, html);
+}
+
+function entName(e) {
+  if (!e) return '?';
+  if (e.kind === 'all') return t('everyone');
+  if (e.kind === 'team') return e.name || `${t('team')} ${e.team}`;
+  return e.name || '?';
+}
+function renderWinner() {
+  const w = S.res.winner, s = settings();
+  let html = '';
+  if (w) {
+    const e = S.res.entities.find(x => x.id === w.id);
+    let txt;
+    if (w.reason === 'draw') txt = t('draw');
+    else if (w.reason === 'coopFail') txt = t('coopFail');
+    else if (s.mode === 'coop') txt = t('coopWin');
+    else txt = t('winnerIs', { name: entName(e) });
+    html = `<div class="winner">${e ? `<span class="dot" style="width:18px;height:18px;background:${colorHex(e.color)}"></span>` : ''}
+      <b>${esc(txt)}</b>${w.reason && !['draw', 'coopFail'].includes(w.reason) ? `<span class="muted">· ${t('reason_' + w.reason)}</span>` : ''}</div>`;
+  }
+  setHTML($('#winbox'), html);
+}
+
+function fmtClock(ts) { try { return new Date(ts).toLocaleTimeString(S.lang, { hour: '2-digit', minute: '2-digit', second: '2-digit' }); } catch (e) { return ''; } }
+function renderDetail() {
+  const i = S.sel, b = S.room.board;
+  const wrap = $('#d-notes-wrap');
+  if (i == null || !b || !b.cells[i]) {
+    setHTML($('#d-top'), `<h3>${t('hint')}</h3>`); wrap.classList.add('hidden'); S.noteSel = -1; return;
+  }
+  const c = b.cells[i], task = E.TASK_BY_ID[c.id];
+  const pv = priv();
+  const checkedRaw = !!(S.room.checks && S.room.checks[i] && S.room.checks[i][S.uid]);
+  const list = S.res.cells[i]?.checks || [];
+  const s = settings();
+  const firstEnt = list[0]?.ent;
+  const mapsTxt = task ? (task.maps ? task.maps.map(m => MAPS.find(x => x.id === m)?.name).join(', ') : t('anyMap')) : '';
+  const rawTs = (S.room.checks && S.room.checks[i]) || {};
+  const late = Object.entries(rawTs).filter(([u, ts]) => !list.some(x => x.uid === u)).map(([u]) => u);
+  const who = list.map(x => {
+    const p = S.room.players[x.uid];
+    const lockedOut = s.mode === 'lockout' && x.ent !== firstEnt;
+    return `<span><i class="dot" style="background:${colorHex(p?.color)}"></i>${esc(p?.name || '?')} · ${fmtClock(x.ts)}${lockedOut ? ` <em>(${t('tooLate')})</em>` : ''}</span>`;
+  }).concat(late.map(u => `<span><i class="dot" style="background:${colorHex(S.room.players[u]?.color)}"></i>${esc(S.room.players[u]?.name || '?')} <em>(${t('tooLate')})</em></span>`)).join('');
+  setHTML($('#d-top'), `<div class="dt">${esc(E.cellText(c, S.lang))}</div>
+    ${task ? `<div class="small muted">${esc(mapsTxt)} · <span class="lvl-tag">${t('skill_' + (task.lvl || 'n'))}</span></div>` : ''}
+    <div class="btn-row" style="margin-top:10px">
+      <button class="btn ${checkedRaw ? '' : 'btn-p'}" data-act="toggle" ${c.free ? 'disabled' : ''}>${checkedRaw ? t('uncheck') : t('check')}</button>
+      <button class="btn" data-act="mark">${pv.m[i] ? t('unmark') : t('markWorking')}</button></div>
+    ${who ? `<div class="who"><b>${s.mode === 'lockout' ? t('lockedBy') : t('checkedBy')}</b>${who}</div>` : ''}`);
+  wrap.classList.remove('hidden');
+  $('#d-notes-l').textContent = t('notes');
+  const ta = $('#d-notes'); ta.placeholder = t('notesPh');
+  if (S.noteSel !== i || document.activeElement !== ta) { if (S.noteSel !== i) ta.value = pv.n[i] || ''; S.noteSel = i; }
+}
+
+function renderScore() {
+  const res = S.res, s = settings(), N = (S.room.board?.size || s.size) ** 2;
+  const ents = res.entities.slice().sort((a, b) => b.count - a.count);
+  const key = JSON.stringify([ents.map(e => [e.id, e.count, e.lines, e.color, e.name]), S.lang, s.mode, N]);
+  setHTML($('#p-score'), `<div class="panel-h"><h2>${t('fields')}</h2>${s.mode === 'lockout' ? `<span class="small muted">${t('majorityInfo', { n: res.majority })}</span>` : ''}</div>
+    <div class="score">${ents.map(e => `<div class="srow"><i class="dot" style="background:${colorHex(e.color)}"></i>
+      <div><div class="small">${esc(entName(e))} <span class="muted">· ${t('lines')}: ${e.lines}</span></div>
+      <div class="sbar"><i style="width:${(e.count / N) * 100}%;background:${colorHex(e.color)}"></i></div></div>
+      <span class="snum">${e.count}/${N}</span></div>`).join('')}</div>`, key);
+}
+
+function renderPlayers() {
+  const s = settings(), host = isHost();
+  const players = Object.entries(S.room.players || {}).sort((a, b) => (a[1].joined || 0) - (b[1].joined || 0));
+  const names = COLOR_NAMES[S.lang] || COLOR_NAMES.en;
+  const key = JSON.stringify([players, S.room.host, s.teams, s.teamNames, S.lang, host]);
+  setHTML($('#p-pl'), `<div class="panel-h"><h2>${t('players')}</h2><span class="small muted">${players.length}/${E.MAX_PLAYERS}</span></div>
+    <div class="plist">${players.map(([uid, p]) => {
+      const self = uid === S.uid, canEdit = self || host;
+      return `<div class="prow ${p.online === false ? 'off' : ''}"><i class="dot" style="background:${colorHex(p.color)}"></i>
+        <span class="nm">${esc(p.name)}</span>${self ? `<span class="muted small">(${t('you')})</span>` : ''}
+        ${S.room.host === uid ? `<span class="badge">${t('host')}</span>` : ''}${p.online === false ? `<span class="muted small">${t('offline')}</span>` : ''}
+        <span class="meta">
+          ${self ? `<select data-pl-color="${uid}" title="${t('yourColor')}">${E.COLOR_IDS.map(c => `<option value="${c}" ${c === p.color ? 'selected' : ''}>${names[c]}</option>`).join('')}</select>` : ''}
+          ${s.teams ? `<select data-pl-team="${uid}" ${canEdit ? '' : 'disabled'}>${[...Array(s.teams).keys()].map(k => `<option value="${k + 1}" ${E.teamOf(p, s.teams) === k + 1 ? 'selected' : ''}>${esc(s.teamNames[k + 1] || t('team') + ' ' + (k + 1))}</option>`).join('')}</select>` : ''}
+          ${host && !self ? `<button class="btn btn-s" data-act="make-host" data-uid="${uid}">${t('makeHost')}</button><button class="btn btn-s btn-d" data-act="kick" data-uid="${uid}">✕</button>` : ''}
+        </span></div>`;
+    }).join('')}</div>`, key);
+}
+
+function obsUrl(view) {
+  const base = location.origin + location.pathname.replace(/index\.html$/, '').replace(/\/?$/, '/');
+  return `${base}overlay.html?room=${S.code}&view=${view}&lang=${S.lang}`;
+}
+function renderObs() {
+  setHTML($('#p-obs'), `<div class="panel-h"><h2>${t('obs')}</h2></div>
+    ${['board', 'compact'].map(v => `<div class="obs-row"><span class="small muted">${t(v === 'board' ? 'obsBoard' : 'obsCompact')}</span>
+      <div class="code-row"><input type="text" readonly value="${esc(obsUrl(v))}"><button class="btn btn-s" data-act="copy-obs" data-view="${v}">${t('copy')}</button></div></div>`).join('')}
+    <div class="help">${t('obsHelp')}</div>`, S.code + S.lang);
+}
+
+// ---------------- Aufgabenliste (Modal) ----------------
+function renderTaskModal() {
+  const root = $('#modal-root'); if (!root) return;
+  if (!S.modal) { root.innerHTML = ''; return; }
+  const s = settings(), host = isHost();
+  const f = S.filter.toLowerCase();
+  const rows = TASKS.map(task => {
+    const v = E.taskValues(task, s, () => 0);
+    const txt = E.fillText(task.t[S.lang] || task.t.en, v);
+    const vals = task.v ? Object.entries(task.v).map(([k, o]) => `${k}: ${o.n}/${o.g}/${o.e}`).join(' · ') : '';
+    const on = E.isEligible(task, s);
+    const maps = task.maps ? task.maps.map(m => MAPS.find(x => x.id === m)?.name).join(', ') : t('anyMap');
+    return { on, txt, html: `<tr class="${on ? '' : 'off'}"><td>${esc(txt)}${task.event ? ' <span class="badge">Event</span>' : ''}${task.flea ? ' <span class="badge">Flea</span>' : ''}${task.laby ? ' <span class="badge">Labyrinth</span>' : ''}</td>
+      <td class="small">${esc(maps)}</td><td><span class="lvl-tag">${t('skill_' + task.lvl)}</span></td><td class="small muted">${esc(vals)}${task.total ? ' ⏱' : ''}</td></tr>` };
+  }).filter(r => !f || r.txt.toLowerCase().includes(f));
+  const custom = s.customTasks || [];
+  const body = `<h3 style="margin:4px 0 8px">${t('customTasks')}</h3>
+    <label class="tog"><input type="checkbox" data-set-bool="custom" ${s.custom ? 'checked' : ''} ${host ? '' : 'disabled'}> ${t('includeCustom')}</label>
+    <div class="custom-list">${custom.map((c, i) => `<div><span>${esc(c.text)}</span>${host ? `<button class="btn btn-s btn-d" data-act="custom-del" data-i="${i}">${t('remove')}</button>` : ''}</div>`).join('')}</div>
+    ${host ? `<div class="code-row" style="margin-bottom:6px"><input type="text" id="custom-in" maxlength="120" placeholder="${t('customPh')}"><button class="btn btn-s" data-act="custom-add">${t('addCustom')}</button></div>` : ''}
+    <div class="btn-row" style="margin-bottom:16px"><button class="btn btn-s" data-act="custom-export">${t('exportJson')}</button>
+      ${host ? `<label class="btn btn-s">${t('importJson')}<input type="file" id="custom-import" accept=".json,application/json" hidden></label>` : ''}</div>
+    <table class="tl"><thead><tr><th>${t('taskList')} (${rows.filter(r => r.on).length}/${TASKS.length})</th><th>${t('maps')}</th><th>${t('level')}</th><th>${t('values')}</th></tr></thead>
+    <tbody>${rows.map(r => r.html).join('')}</tbody></table>`;
+  if (!root.firstChild) {
+    root.innerHTML = `<div class="modal" data-act="modal-bg"><div class="modal-in" role="dialog" aria-modal="true">
+      <div class="modal-h"><h2>${t('taskList')}</h2><input type="text" id="task-filter" placeholder="${t('filter')}" style="flex:1;min-width:140px">
+      <button class="btn" data-act="modal-close">${t('close')}</button></div><div class="modal-b" id="modal-b"></div></div></div>`;
+    $('#task-filter').value = S.filter;
+  }
+  setHTML($('#modal-b'), body);
+}
+
+// ---------------- Host-Aktionen ----------------
+function hasChecks() { return !!(S.room.checks && Object.keys(S.room.checks).length); }
+function timerIdle() { const tm = S.room.timer || {}; return tm.start == null && !(tm.acc > 0) && !tm.endedAt; }
+async function saveSettings(patch) {
+  if (!isHost()) { toast(t('hostOnly')); return; }
+  const cur = settings(), next = { ...cur, ...patch };
+  const up = { settings: next };
+  const regen = Object.keys(patch).some(k => BOARD_KEYS.includes(k));
+  if (regen) {
+    if (hasChecks() && !confirm(t('regenConfirm'))) { delete $('#p-set').dataset.k; render(); return; }
+    const b = S.room.board || {};
+    up.board = boardData(next, b.seed || E.randomCode(5), b.layout || '');
+    up.checks = null;
+  }
+  if ('duration' in patch && timerIdle()) up['timer/dur'] = next.duration * 60000;
+  try { await FB.update(rref(), up); } catch (e) { console.error(e); toast('Error: ' + e.message); }
+}
+async function replaceBoard(next, seed, layout, extra = {}) {
+  const up = { settings: next, board: boardData(next, seed, layout), checks: null, ...extra };
+  try { await FB.update(rref(), up); S.sel = null; } catch (e) { console.error(e); toast('Error: ' + e.message); }
+}
+async function timerAction(act) {
+  const tm = S.room.timer || {}, now = FB.serverNow();
+  let up = {};
+  if (act === 't-start') up = { 'timer/start': FB.serverTimestamp() };
+  if (act === 't-pause' && tm.start != null) up = { 'timer/acc': (tm.acc || 0) + Math.max(0, now - tm.start), 'timer/start': null };
+  if (act === 't-reset') up = { 'timer/acc': 0, 'timer/start': null, 'timer/endedAt': null, 'timer/dur': settings().duration * 60000 };
+  try { await FB.update(rref(), up); } catch (e) { toast('Error: ' + e.message); }
+}
+
+// ---------------- Spieler-Aktionen ----------------
+async function toggleCheck(i) {
+  const b = S.room.board; if (!b || !b.cells[i] || b.cells[i].free) return;
+  const mine = S.room.checks && S.room.checks[i] && S.room.checks[i][S.uid];
+  const r = rref(`checks/${i}/${S.uid}`);
+  try {
+    if (mine) { await FB.remove(r); return; }
+    if (timerState().ended) { toast(t('timeUp')); return; }
+    const holders = S.res.cells[i]?.holders || [];
+    if (settings().mode === 'lockout' && holders.length && holders[0] !== E.entityOf(S.room, S.uid)) { toast(t('lockedMsg')); return; }
+    await FB.set(r, FB.serverTimestamp());
+  } catch (e) { console.error(e); toast('Error: ' + e.message); }
+}
+function toggleMark(i) {
+  const p = priv(); if (p.m[i]) delete p.m[i]; else p.m[i] = 1; setPriv(p); render();
+}
+
+// ---------------- Events ----------------
+document.addEventListener('click', async e => {
+  const sw = e.target.closest('[data-color]');
+  if (sw && $('#sws')) { profile.color = sw.dataset.color; LS.set('tb_profile', profile); $('#sws').innerHTML = swatches(profile.color); return; }
+  const cell = e.target.closest('[data-cell]');
+  if (cell) { S.sel = +cell.dataset.cell; render(); return; }
+  const segb = e.target.closest('[data-set]');
+  if (segb && !segb.disabled) {
+    const k = segb.dataset.set; let v = segb.dataset.val;
+    if (['size', 'duration', 'hardcore', 'teams'].includes(k)) v = +v;
+    if (String(settings()[k]) !== String(v)) saveSettings({ [k]: v });
+    return;
+  }
+  const mapb = e.target.closest('[data-map]');
+  if (mapb && !mapb.disabled) {
+    const s = settings(); const id = mapb.dataset.map;
+    let maps = s.maps.includes(id) ? s.maps.filter(m => m !== id) : s.maps.concat(id);
+    if (!maps.length) return;
+    const patch = { maps };
+    if (!maps.includes('shoreline') && s.laby) patch.laby = false;
+    saveSettings(patch); return;
+  }
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  const act = a.dataset.act;
+  if (act === 'modal-bg' && e.target !== a) return;
+  switch (act) {
+    case 'create': return createRoom();
+    case 'join': return joinRoom($('#jc').value);
+    case 'theme': { const th = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; document.documentElement.dataset.theme = th; LS.set('tb_theme', th); return; }
+    case 'leave': return leaveRoom();
+    case 'invite': { await copy(location.origin + location.pathname + '?room=' + S.code); return; }
+    case 'copy-code': return copy(S.room.board?.code || '');
+    case 'copy-obs': return copy(obsUrl(a.dataset.view));
+    case 'tasks': S.modal = true; return renderTaskModal();
+    case 'modal-bg': case 'modal-close': S.modal = false; return renderTaskModal();
+    case 'hc-info': e.stopPropagation(); return tipPop(a, t('hcInfo'));
+    case 'maps-all': return saveSettings({ maps: MAPS.map(m => m.id) });
+    case 'toggle': return S.sel != null && toggleCheck(S.sel);
+    case 'mark': return S.sel != null && toggleMark(S.sel);
+    case 't-start': case 't-pause': case 't-reset': return isHost() && timerAction(act);
+    case 'new-board': {
+      if (hasChecks() && !confirm(t('regenConfirm'))) return;
+      const s = settings(); return replaceBoard(s, E.randomCode(5), '');
+    }
+    case 'shuffle': {
+      if (hasChecks() && !confirm(t('regenConfirm'))) return;
+      const b = S.room.board || {}; return replaceBoard(settings(), b.seed || E.randomCode(5), E.randomCode(3));
+    }
+    case 'new-game': {
+      if (!confirm(t('newGameConfirm'))) return;
+      const s = settings();
+      return replaceBoard(s, E.randomCode(5), '', { timer: { dur: s.duration * 60000, acc: 0, start: null, endedAt: null } });
+    }
+    case 'load-code': {
+      const dec = E.decodeCode($('#code-in').value);
+      if (!dec) return toast(t('invalidCode'));
+      if (hasChecks() && !confirm(t('regenConfirm'))) return;
+      const next = { ...settings(), ...dec.settings };
+      return replaceBoard(next, dec.seed, dec.layout, timerIdle() ? { 'timer/dur': next.duration * 60000 } : {});
+    }
+    case 'make-host': if (confirm(t('makeHost') + '?')) await FB.set(rref('host'), a.dataset.uid).catch(err => toast(err.message)); return;
+    case 'kick': if (confirm(t('kick') + '?')) await FB.remove(rref('players/' + a.dataset.uid)).catch(err => toast(err.message)); return;
+    case 'custom-add': {
+      const v = ($('#custom-in').value || '').trim(); if (!v) return;
+      const list = settings().customTasks.concat({ text: v });
+      await saveSettingsCustom(list); return;
+    }
+    case 'custom-del': { const list = settings().customTasks.filter((_, i) => i !== +a.dataset.i); await saveSettingsCustom(list); return; }
+    case 'custom-export': {
+      const blob = new Blob([JSON.stringify(settings().customTasks, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = url; l.download = 'tarkov-bingo-tasks.json'; l.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); return;
+    }
+  }
+});
+async function saveSettingsCustom(list) {
+  const s = settings();
+  if (s.custom) return saveSettings({ customTasks: list });
+  try { await FB.update(rref(), { 'settings/customTasks': list }); } catch (e) { toast(e.message); }
+}
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); toast(t('copied')); } catch (e) { prompt('', text); }
+}
+document.addEventListener('dblclick', e => {
+  const cell = e.target.closest('[data-cell]'); if (!cell) return;
+  S.sel = +cell.dataset.cell; toggleCheck(S.sel);
+});
+document.addEventListener('contextmenu', e => {
+  const cell = e.target.closest('[data-cell]'); if (!cell) return;
+  e.preventDefault(); S.sel = +cell.dataset.cell; toggleMark(S.sel);
+});
+document.addEventListener('change', async e => {
+  const el = e.target;
+  if (el.dataset.setBool) return saveSettings({ [el.dataset.setBool]: el.checked });
+  if (el.id === 'dur-custom') { const v = Math.round(+el.value); if (v >= 5 && v <= 720) saveSettings({ duration: v }); return; }
+  if (el.id === 'outfit-list') { const list = el.value.split('\n').map(x => x.trim()).filter(Boolean); if (list.length) saveSettings({ outfitList: list }); return; }
+  if (el.dataset.teamName) { const names = { ...settings().teamNames, [el.dataset.teamName]: el.value.trim().slice(0, 20) }; return saveSettings({ teamNames: names }); }
+  if (el.dataset.teamColor) { const cols = { ...settings().teamColors, [el.dataset.teamColor]: el.value }; return saveSettings({ teamColors: cols }); }
+  if (el.dataset.plTeam) return FB.set(rref(`players/${el.dataset.plTeam}/team`), +el.value).catch(err => toast(err.message));
+  if (el.dataset.plColor) { profile.color = el.value; LS.set('tb_profile', profile); return FB.set(rref(`players/${S.uid}/color`), el.value).catch(err => toast(err.message)); }
+  if (el.id === 'custom-import') {
+    const f = el.files[0]; if (!f) return;
+    try {
+      const arr = JSON.parse(await f.text());
+      const list = (Array.isArray(arr) ? arr : []).map(x => ({ text: String(typeof x === 'string' ? x : x.text || '').slice(0, 120) })).filter(x => x.text);
+      await saveSettingsCustom(settings().customTasks.concat(list));
+    } catch (err) { toast('JSON: ' + err.message); }
+  }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'd-notes' && S.sel != null) {
+    const p = priv(); const v = e.target.value;
+    if (v) p.n[S.sel] = v; else delete p.n[S.sel];
+    setPriv(p);
+    const c = document.querySelector(`[data-cell="${S.sel}"]`);
+    if (c && !!v !== !!c.querySelector('.note-ic')) { delete $('#bwrap').dataset.k; renderBoard(); }
+  }
+  if (e.target.id === 'task-filter') { S.filter = e.target.value; renderTaskModal(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'jc') joinRoom(e.target.value);
+  if (e.key === 'Enter' && e.target.id === 'custom-in') document.querySelector('[data-act="custom-add"]')?.click();
+  if (e.key === 'Escape' && S.modal) { S.modal = false; renderTaskModal(); }
+});
+
+// Timer-Tick: Anzeige aktualisieren, Host beendet bei 0
+setInterval(() => {
+  if (!S.room || !S.joined) return;
+  const st = timerState();
+  const tt = $('#tt'); if (tt) { tt.textContent = fmtTime(st.rem); tt.classList.toggle('low', st.rem != null && st.rem < 5 * 60000 && st.started); }
+  if (isHost() && st.tm.start != null && st.rem <= 0 && !st.tm.endedAt) {
+    const tm = st.tm;
+    FB.update(rref(), { 'timer/endedAt': tm.start + (tm.dur || 0) - (tm.acc || 0), 'timer/acc': tm.dur || 0, 'timer/start': null }).catch(() => {});
+  }
+  if (st.ended !== S.endedSeen) { S.endedSeen = st.ended; render(); }
+}, 250);
+
+// ---------------- Start ----------------
+(async function boot() {
+  document.documentElement.lang = S.lang;
+  renderLanding('');
+  try {
+    const u = await FB.signIn(); S.uid = u.uid;
+  } catch (e) { console.error(e); renderLanding(t('authError') + ' (' + (e.code || e.message) + ')'); return; }
+  const code = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+  if (code && profile.name) joinRoom(code);
+})();

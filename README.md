@@ -10,6 +10,8 @@ Multiplayer-Bingo für Escape from Tarkov: Lobbys mit Code, bis zu 8 Spieler, bi
 - `js/tasks.js` – **die fixe Aufgabenliste** (Maps, Level, skalierte Werte)
 - `js/engine.js` – Board-Generator, Board-Codes, Auswertung (ohne DOM, testbar)
 - `js/i18n.js` – UI-Texte DE/EN/FR
+- `items.html` + `js/items.js` – Item-Finder: Loose Loot je Map (Daten `data/map-loot.json`, neu erzeugen mit `python3 tools/update_loot.py`)
+- `tools/stamp.py` – vor jedem Commit ausführen (Versions-Stempel gegen alte Browser-Caches)
 - `firebase-rules.json` – Sicherheitsregeln für die Realtime Database
 
 ## Firebase

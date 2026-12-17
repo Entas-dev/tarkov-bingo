@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getDatabase, ref, onValue, set, update, get, remove, serverTimestamp, onDisconnect }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
-import { firebaseConfig } from './config.js?v=871c4f0f';
+import { firebaseConfig } from './config.js?v=4a0c4ad1';
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);

@@ -1,8 +1,8 @@
 // Tarkov Bingo – Haupt-App (Lobby, Board, Einstellungen, Timer)
-import * as FB from './fb.js?v=871c4f0f';
-import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=871c4f0f';
-import * as E from './engine.js?v=871c4f0f';
-import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=871c4f0f';
+import * as FB from './fb.js?v=4a0c4ad1';
+import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=4a0c4ad1';
+import * as E from './engine.js?v=4a0c4ad1';
+import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=4a0c4ad1';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -71,6 +71,7 @@ function renderHeader() {
       ${inRoom ? `<span class="muted small">${t('lobby')}</span><button class="code-chip" data-act="reveal" title="${S.priv ? t('revealCode') : ''}">${esc(shownCode())}</button>
         <button class="btn btn-s" data-act="invite">${t('invite')}</button>
         <button class="btn btn-s" data-act="tasks">${t('taskList')}</button>` : ''}
+      <a class="btn btn-s" href="items.html" target="_blank" rel="noopener">${t('itemFinder')}</a>
       <select id="lang-sel" aria-label="${t('language')}">${LANGS.map(l => `<option value="${l.id}" ${l.id === S.lang ? 'selected' : ''}>${l.label}</option>`).join('')}</select>
       <button class="btn btn-s ${S.priv ? 'btn-p' : ''}" data-act="private" title="${t('streamerHelp')}">${t('streamer')}: ${S.priv ? t('on') : t('off')}</button>
       <button class="btn btn-s" data-act="theme">${t('theme')}</button>

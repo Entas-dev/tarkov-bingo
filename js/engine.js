@@ -1,5 +1,5 @@
 // Tarkov Bingo – reine Logik (kein DOM, kein Firebase) → in Node testbar
-import { TASKS, MAPS, OUTFITS_CLASSIC, OUTFITS_ALL } from './tasks.js?v=04ca3247';
+import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL } from './tasks.js?v=871c4f0f';
 
 export const LEVELS = ['n', 'g', 'e'];
 export const TASK_BY_ID = Object.fromEntries(TASKS.map(t => [t.id, t]));
@@ -84,12 +84,28 @@ function roundNice(x) {
   if (x >= 40) return Math.round(x / 5) * 5;
   return Math.max(1, Math.round(x));
 }
-export function taskValues(t, s, rand) {
+// Maps, auf denen eine Aufgabe mit den aktuellen Einstellungen gespielt werden kann
+export function candMaps(t, s) {
+  return s.maps.filter(m => !t.maps || t.maps.includes(m));
+}
+// Scav-Faktor: feste Map → deren Faktor, sonst Durchschnitt der gewählten Maps
+export function mapFactorFor(t, s, mapId) {
+  if (!t.scav) return 1;
+  if (mapId) return MAP_FACTOR[mapId] ?? 1;
+  const ms = candMaps(t, s);
+  if (!ms.length) return 1;
+  return ms.reduce((a, m) => a + (MAP_FACTOR[m] ?? 1), 0) / ms.length;
+}
+export function taskValues(t, s, rand, mapId) {
   const v = {};
+  const f = mapFactorFor(t, s, mapId);
+  if (t.rate) v.n = roundNice((t.rate[s.skill] ?? t.rate.n) * (s.duration / 15) * f);
   if (t.v) for (const [k, byLvl] of Object.entries(t.v)) {
     let val = byLvl[s.skill] ?? byLvl.n;
-    if (t.total) val = roundNice(val * s.duration / 120);
-    v[k] = val;
+    const scaled = t.total || (k === 'n' && f !== 1);
+    if (t.total) val = val * s.duration / 120;
+    if (k === 'n') val = val * f;
+    v[k] = scaled ? roundNice(val) : val;
   }
   if (t.outfit) {
     const list = s.outfits === 'all' ? s.outfitList : OUTFITS_CLASSIC;
@@ -100,28 +116,41 @@ export function taskValues(t, s, rand) {
 
 // Board erzeugen. Reihenfolge hängt NICHT von der Größe ab → ein größeres Board
 // enthält alle Aufgaben des kleineren (Skalieren behält Aufgaben).
+// Es kommen nur Aufgaben bis zum gewählten Skill-Level vor (niedrigere ja, höhere nie).
 export function generateBoard(settings, seed, layout = '') {
   const s = normalizeSettings(settings);
   const N = s.size * s.size;
-  const pool = eligibleTasks(s).map(t => ({ kind: 'task', t }));
-  if (s.custom) s.customTasks.forEach((c, i) => c && c.text && pool.push({ kind: 'custom', c, key: 'c' + i }));
-  const keyOf = p => p.kind === 'task' ? p.t.id : 'custom:' + p.c.text;
-  pool.sort((a, b) => keyOf(a) < keyOf(b) ? -1 : 1);
+  const multi = s.maps.length > 1;
+  const pool = [];
+  for (const t of eligibleTasks(s)) {
+    if (t.perMap) {
+      const c = candMaps(t, s);
+      pool.push({ kind: 'task', t, map: c[Math.floor(rng(seed + '|map|' + t.id)() * c.length)], key: t.id });
+    } else pool.push({ kind: 'task', t, key: t.id });
+  }
+  if (s.custom) s.customTasks.forEach(c => c && c.text && pool.push({ kind: 'custom', c, key: 'custom:' + c.text }));
+  const byKey = (a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+  pool.sort(byKey);
   const orderSeed = [seed, s.skill, s.maps.join(','), s.laby, s.events, s.hardcore, s.duration, s.custom].join('|');
   let order = shuffle(pool, rng(orderSeed));
   const warnings = [];
-  if (order.length < N) {
-    // Zu wenige Aufgaben für dieses Level → schwerere Aufgaben (mit Werten des gewählten Levels) auffüllen
-    const higher = TASKS.filter(t => !isEligible(t, s) && isEligible(t, { ...s, skill: 'e' }))
-      .sort((a, b) => a.id < b.id ? -1 : 1).map(t => ({ kind: 'task', t }));
-    if (higher.length) warnings.push({ key: 'filledHigher', n: Math.min(higher.length, N - order.length) });
-    order = order.concat(shuffle(higher, rng(orderSeed + '|higher')));
+  if (order.length < N && multi) {
+    // Zu wenige Aufgaben → "in einem Raid"-Aufgaben zusätzlich auf anderen Maps
+    const extra = [];
+    for (const p of pool) if (p.kind === 'task' && p.t.perMap)
+      for (const m of candMaps(p.t, s)) if (m !== p.map) extra.push({ kind: 'task', t: p.t, map: m, key: p.t.id + '@' + m });
+    extra.sort(byKey);
+    order = order.concat(shuffle(extra, rng(orderSeed + '|extra')));
   }
   const picked = order.slice(0, N);
   if (picked.length < N) warnings.push({ key: 'notEnough', n: picked.length, need: N });
+  // Mehrere Maps + mehrere "Kills in einem Raid"-Felder → Ziele ×0.75 (sonst zu viel Zeitaufwand)
+  const cut = multi && picked.filter(p => p.kind === 'task' && p.t.raidKills).length >= 2;
   const cells = picked.map(p => {
     if (p.kind === 'custom') return { c: p.c.text };
-    const v = taskValues(p.t, s, rng(seed + '|v|' + p.t.id));
+    const v = taskValues(p.t, s, rng(seed + '|v|' + p.t.id), p.map);
+    if (cut && p.t.raidKills && typeof v.n === 'number') v.n = Math.max(1, Math.round(v.n * 0.75));
+    if (p.map && (multi || p.t.showMap)) v.mp = p.map;
     return Object.keys(v).length ? { id: p.t.id, v } : { id: p.t.id };
   });
   while (cells.length < N) cells.push({ free: true });
@@ -159,7 +188,9 @@ export function cellText(cell, lang = 'de') {
   if (cell.c) return cell.c;
   const t = TASK_BY_ID[cell.id];
   if (!t) return '?' + cell.id;
-  return fillText(t.t[lang] || t.t.en || t.t.de, cell.v || {});
+  const txt = fillText(t.t[lang] || t.t.en || t.t.de, cell.v || {});
+  const mp = cell.v && cell.v.mp && MAPS.find(m => m.id === cell.v.mp);
+  return mp ? `${txt} ${({ de: 'auf', en: 'on', fr: 'sur' })[lang] || 'on'} ${mp.name}` : txt;
 }
 export function fillText(tpl, v) {
   const n = v.n;

@@ -1,8 +1,8 @@
 // Tarkov Bingo – Haupt-App (Lobby, Board, Einstellungen, Timer)
-import * as FB from './fb.js?v=04ca3247';
-import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=04ca3247';
-import * as E from './engine.js?v=04ca3247';
-import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=04ca3247';
+import * as FB from './fb.js?v=871c4f0f';
+import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=871c4f0f';
+import * as E from './engine.js?v=871c4f0f';
+import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=871c4f0f';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -449,7 +449,10 @@ function renderTaskModal() {
   const rows = TASKS.map(task => {
     const v = E.taskValues(task, s, () => 0);
     const txt = E.fillText(task.t[S.lang] || task.t.en, v);
-    const vals = task.v ? Object.entries(task.v).map(([k, o]) => `${k}: ${o.n}/${o.g}/${o.e}`).join(' · ') : '';
+    let vals = task.rate ? `${task.rate.n}/${task.rate.g}/${task.rate.e} ${t('per15')}`
+      : task.v ? Object.entries(task.v).map(([k, o]) => `${k}: ${o.n}/${o.g}/${o.e}`).join(' · ') : '';
+    if (task.scav) vals += ' · ×Map';
+    if (task.raidKills) vals += ' · ×0.75*';
     const on = E.isEligible(task, s);
     const maps = task.maps ? task.maps.map(m => MAPS.find(x => x.id === m)?.name).join(', ') : t('anyMap');
     return { on, txt, html: `<tr class="${on ? '' : 'off'}"><td>${esc(txt)}${task.event ? ' <span class="badge">Event</span>' : ''}${task.flea ? ' <span class="badge">Flea</span>' : ''}${task.laby ? ' <span class="badge">Labyrinth</span>' : ''}</td>
@@ -462,6 +465,7 @@ function renderTaskModal() {
     ${host ? `<div class="code-row" style="margin-bottom:6px"><input type="text" id="custom-in" maxlength="120" placeholder="${t('customPh')}"><button class="btn btn-s" data-act="custom-add">${t('addCustom')}</button></div>` : ''}
     <div class="btn-row" style="margin-bottom:16px"><button class="btn btn-s" data-act="custom-export">${t('exportJson')}</button>
       ${host ? `<label class="btn btn-s">${t('importJson')}<input type="file" id="custom-import" accept=".json,application/json" hidden></label>` : ''}</div>
+    <div class="help" style="margin-bottom:8px">${t('tlLegend')}</div>
     <table class="tl"><thead><tr><th>${t('taskList')} (${rows.filter(r => r.on).length}/${TASKS.length})</th><th>${t('maps')}</th><th>${t('level')}</th><th>${t('values')}</th></tr></thead>
     <tbody>${rows.map(r => r.html).join('')}</tbody></table>`;
   if (!root.firstChild) {

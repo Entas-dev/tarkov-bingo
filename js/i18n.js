@@ -52,7 +52,8 @@ const D = {
     streamer: 'Streamer-Modus', on: 'an', off: 'aus', revealCode: 'Klicken: Code 3 Sek. anzeigen',
     streamerHelp: 'Versteckt den Lobby-Code auf deinem Bildschirm (Kopfzeile, Adressleiste, OBS-Links). Kopieren und Einladungslink funktionieren weiter.',
     leave: 'Lobby verlassen', lobby: 'Lobby', free: 'Freies Feld', theme: 'Hell/Dunkel',
-    poolInfo: '{n} passende Aufgaben', values: 'Werte N/G/E',
+    tlLegend: '×Map = Scav-Ziele je Map: Interchange/Streets ×1.2 · Customs/Reserve ×1 · Lighthouse/Woods/Shoreline/Ground Zero ×0.75 · Factory ×0.5. ×0.75* = bei mehreren Maps und 2+ „Kills in einem Raid“-Feldern. Bei mehreren Maps bekommt jede „in einem Raid“-Aufgabe eine feste Map.',
+    per15: 'pro 15 Min.', poolInfo: '{n} passende Aufgaben', values: 'Werte N/G/E',
   },
   en: {
     tagline: 'Escape from Tarkov · multiplayer bingo',
@@ -106,7 +107,8 @@ const D = {
     streamer: 'Streamer mode', on: 'on', off: 'off', revealCode: 'Click: show code for 3 s',
     streamerHelp: 'Hides the lobby code on your screen (header, address bar, OBS links). Copy and invite link still work.',
     leave: 'Leave lobby', lobby: 'Lobby', free: 'Free space', theme: 'Light/Dark',
-    poolInfo: '{n} matching tasks', values: 'Values N/G/E',
+    tlLegend: '×Map = Scav targets per map: Interchange/Streets ×1.2 · Customs/Reserve ×1 · Lighthouse/Woods/Shoreline/Ground Zero ×0.75 · Factory ×0.5. ×0.75* = with several maps and 2+ "kills in one raid" squares. With several maps every "in one raid" task gets a fixed map.',
+    per15: 'per 15 min', poolInfo: '{n} matching tasks', values: 'Values N/G/E',
   },
   fr: {
     tagline: 'Escape from Tarkov · bingo multijoueur',
@@ -160,7 +162,8 @@ const D = {
     streamer: 'Mode streamer', on: 'oui', off: 'non', revealCode: 'Clic : afficher le code 3 s',
     streamerHelp: 'Masque le code du salon sur ton écran (en-tête, barre d\'adresse, liens OBS). Copier et le lien d\'invitation fonctionnent toujours.',
     leave: 'Quitter le salon', lobby: 'Salon', free: 'Case libre', theme: 'Clair/Sombre',
-    poolInfo: '{n} tâches correspondantes', values: 'Valeurs N/B/E',
+    tlLegend: '×Map = objectifs Scav par carte : Interchange/Streets ×1.2 · Customs/Reserve ×1 · Lighthouse/Woods/Shoreline/Ground Zero ×0.75 · Factory ×0.5. ×0.75* = avec plusieurs cartes et 2+ cases « éliminations en un raid ». Avec plusieurs cartes, chaque tâche « en un raid » reçoit une carte fixe.',
+    per15: 'par 15 min', poolInfo: '{n} tâches correspondantes', values: 'Valeurs N/B/E',
   },
 };
 export const LANGS = [{ id: 'de', label: 'Deutsch' }, { id: 'en', label: 'English' }, { id: 'fr', label: 'Français' }];

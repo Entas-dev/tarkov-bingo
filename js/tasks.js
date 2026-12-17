@@ -12,10 +12,19 @@
 //   event  true = nur mit Event-Schalter
 //   laby   true = nur wenn Shoreline + Labyrinth gewählt
 //   outfit true = {o} wird durch ein Outfit ersetzt
+//   rate   Scavs pro 15 Minuten je Level (ersetzt v.n, z. B. Total-Scav-Kills)
+//   scav   true = Wert wird mit dem Map-Faktor skaliert (Scav-Dichte, siehe MAP_FACTOR)
+//   perMap  true = Aufgabe bekommt eine feste Map ("in einem Raid"); angezeigt, wenn mehrere Maps gewählt sind
+//   showMap true = Map wird immer angezeigt (z. B. Old SBIH)
+//   raidKills true = "Kills in einem Raid": bei mehreren Maps und 2+ solchen Feldern ×0.75
 // Text-Syntax: {n} {m} {o} = Werte, [einzahl|mehrzahl] richtet sich nach {n}.
 
 const ALL_BUT_LABS = ['gz', 'factory', 'customs', 'woods', 'shoreline', 'interchange', 'reserve', 'lighthouse', 'streets'];
+const SBIH_MAPS = ['woods', 'reserve', 'shoreline', 'customs', 'lighthouse', 'streets', 'interchange', 'gz'];
 const ALL_BUT_FACTORY = ['gz', 'customs', 'woods', 'shoreline', 'interchange', 'reserve', 'lighthouse', 'streets', 'labs'];
+
+// Scav-Dichte je Map (für Scav-Aufgaben)
+export const MAP_FACTOR = { interchange: 1.2, streets: 1.2, customs: 1, reserve: 1, lighthouse: 0.75, woods: 0.75, shoreline: 0.75, gz: 0.75, factory: 0.5, labs: 1 };
 
 export const MAPS = [
   { id: 'gz', name: 'Ground Zero' },
@@ -49,11 +58,11 @@ export const TASKS = [
     de: 'Töte einen PMC im Sprung (Jump Shot)', en: 'Kill a PMC while jumping (jump shot)', fr: 'Tue un PMC en sautant (jump shot)' } },
   { id: 'pmc_total', cat: 'kill', lvl: 'n', total: true, v: { n: { n: 4, g: 6, e: 8 } }, t: {
     de: 'Töte insgesamt {n} PMC[|s]', en: 'Kill {n} PMC[|s] in total', fr: 'Tue {n} PMC au total' } },
-  { id: 'kills_total', cat: 'kill', lvl: 'n', total: true, minTime: 60, v: { n: { n: 100, g: 150, e: 200 } }, t: {
-    de: 'Erreiche insgesamt {n} Kills (Scavs + PMCs)', en: 'Reach {n} kills in total (Scavs + PMCs)', fr: 'Atteins {n} éliminations au total (Scavs + PMC)' } },
+  { id: 'kills_total', cat: 'kill', lvl: 'n', maps: ALL_BUT_LABS, rate: { n: 5, g: 7, e: 9 }, scav: true, t: {
+    de: 'Töte insgesamt {n} Scavs', en: 'Kill {n} Scavs in total', fr: 'Tue {n} Scavs au total' } },
   { id: 'melee_pmc', cat: 'kill', lvl: 'g', t: {
     de: 'Töte einen PMC mit einer Nahkampfwaffe', en: 'Kill a PMC with a melee weapon', fr: 'Tue un PMC avec une arme de mêlée' } },
-  { id: 'melee_raid', cat: 'kill', lvl: 'n', v: { n: { n: 3, g: 5, e: 7 } }, t: {
+  { id: 'melee_raid', cat: 'kill', lvl: 'n', perMap: true, raidKills: true, v: { n: { n: 3, g: 5, e: 7 } }, t: {
     de: '{n} Nahkampf-Kills in einem Raid', en: '{n} melee kills in one raid', fr: '{n} éliminations en mêlée en un raid' } },
   { id: 'grenade_kill', cat: 'kill', lvl: 'n', t: {
     de: 'Töte einen Gegner mit einer Granate', en: 'Kill an enemy with a grenade', fr: 'Tue un ennemi avec une grenade' } },
@@ -65,7 +74,7 @@ export const TASKS = [
     de: 'Töte einen PMC mit 4 eingeschalteten Taschenlampen an der Waffe', en: 'Kill a PMC with 4 flashlights switched on', fr: 'Tue un PMC avec 4 lampes allumées sur ton arme' } },
   { id: 'ubgl', cat: 'kill', lvl: 'g', t: {
     de: 'Töte einen PMC mit einem Unterlauf-Granatwerfer (UBGL)', en: 'Kill a PMC with an underbarrel grenade launcher (UBGL)', fr: 'Tue un PMC avec un lance-grenades sous canon (UBGL)' } },
-  { id: 'rounds1000', cat: 'kill', lvl: 'n', t: {
+  { id: 'rounds1000', cat: 'kill', lvl: 'n', perMap: true, t: {
     de: 'Verschieße 1000 Schuss in einem Raid (RPD/PKP)', en: 'Fire 1000 rounds in one raid (RPD/PKP)', fr: 'Tire 1000 balles en un raid (RPD/PKP)' } },
   { id: 'ags', cat: 'kill', lvl: 'g', t: {
     de: 'Töte einen Gegner mit dem AGS', en: 'Kill an enemy with the AGS', fr: 'Tue un ennemi avec l\'AGS' } },
@@ -73,10 +82,10 @@ export const TASKS = [
     de: 'Töte einen Mitspieler aus dieser Lobby', en: 'Kill a player from this lobby', fr: 'Tue un joueur de ce salon' } },
   { id: 'outfit', cat: 'kill', lvl: 'g', outfit: true, t: {
     de: 'Töte einen PMC im Outfit „{o}“', en: 'Kill a PMC wearing "{o}"', fr: 'Tue un PMC portant la tenue « {o} »' } },
-  { id: 'sbih', cat: 'kill', lvl: 'g', v: { n: { n: 1, g: 2, e: 3 } }, t: {
-    de: 'Old SBIH: {n} PMC-Headshot-[Kill|Kills] mit Repetierer auf derselben Map (ohne Mindestdistanz)',
-    en: 'Old SBIH: {n} PMC headshot [kill|kills] with a bolt-action on the same map (no minimum distance)',
-    fr: 'Old SBIH : {n} [élimination|éliminations] de PMC en headshot au fusil à verrou sur la même carte (sans distance minimale)' } },
+  { id: 'sbih', cat: 'kill', lvl: 'g', maps: SBIH_MAPS, perMap: true, showMap: true, v: { n: { n: 1, g: 2, e: 3 } }, t: {
+    de: 'Old SBIH: {n} PMC-Headshot-[Kill|Kills] mit Repetierer (ohne Mindestdistanz)',
+    en: 'Old SBIH: {n} PMC headshot [kill|kills] with a bolt-action (no minimum distance)',
+    fr: 'Old SBIH : {n} [élimination|éliminations] de PMC en headshot au fusil à verrou (sans distance minimale)' } },
   { id: 'pistol', cat: 'kill', lvl: 'n', t: {
     de: 'Töte einen PMC mit einer Pistole', en: 'Kill a PMC with a pistol', fr: 'Tue un PMC avec un pistolet' } },
   { id: 'shotgun', cat: 'kill', lvl: 'n', t: {
@@ -89,8 +98,8 @@ export const TASKS = [
     de: 'Töte einen PMC mit einer Waffe, die du im selben Raid gefunden hast', en: 'Kill a PMC with a weapon you found in the same raid', fr: 'Tue un PMC avec une arme trouvée dans le même raid' } },
   { id: 'cheap_weapon', cat: 'kill', lvl: 'n', t: {
     de: 'Töte einen PMC mit einer Waffe unter 50.000 ₽', en: 'Kill a PMC with a weapon worth under 50,000 ₽', fr: 'Tue un PMC avec une arme valant moins de 50 000 ₽' } },
-  { id: 'headshots3', cat: 'kill', lvl: 'e', t: {
-    de: 'Töte 3 PMCs per Headshot in einem Raid', en: 'Kill 3 PMCs with headshots in one raid', fr: 'Tue 3 PMC en headshot en un raid' } },
+  { id: 'headshots3', cat: 'kill', lvl: 'e', perMap: true, raidKills: true, v: { n: { n: 3, g: 3, e: 3 } }, t: {
+    de: 'Töte {n} PMC[|s] per Headshot in einem Raid', en: 'Kill {n} PMC[|s] with headshots in one raid', fr: 'Tue {n} PMC en headshot en un raid' } },
   { id: 'early_kill', cat: 'kill', lvl: 'n', v: { n: { n: 1, g: 1, e: 2 }, m: { n: 5, g: 3, e: 3 } }, t: {
     de: 'Töte {n} PMC[|s] in den ersten {m} Minuten eines Raids', en: 'Kill {n} PMC[|s] in the first {m} minutes of a raid', fr: 'Tue {n} PMC dans les {m} premières minutes d\'un raid' } },
   { id: 'scav_kills_pmc', cat: 'kill', lvl: 'e', t: {
@@ -99,9 +108,9 @@ export const TASKS = [
     de: 'Töte nachts einen PMC mit Nachtsicht oder Wärmebild', en: 'Kill a PMC at night using NVG or thermal', fr: 'Tue un PMC de nuit avec vision nocturne ou thermique' } },
   { id: 'one_mag', cat: 'kill', lvl: 'g', t: {
     de: 'Töte 2 PMCs mit demselben Magazin', en: 'Kill 2 PMCs with the same magazine', fr: 'Tue 2 PMC avec le même chargeur' } },
-  { id: 'scav_raid', cat: 'kill', lvl: 'n', v: { n: { n: 10, g: 15, e: 20 } }, t: {
+  { id: 'scav_raid', cat: 'kill', lvl: 'n', maps: ALL_BUT_LABS, perMap: true, raidKills: true, scav: true, v: { n: { n: 10, g: 20, e: 30 } }, t: {
     de: 'Töte {n} Scavs in einem Raid', en: 'Kill {n} Scavs in one raid', fr: 'Tue {n} Scavs en un raid' } },
-  { id: 'scav_heads', cat: 'kill', lvl: 'n', v: { n: { n: 5, g: 8, e: 12 } }, t: {
+  { id: 'scav_heads', cat: 'kill', lvl: 'n', maps: ALL_BUT_LABS, v: { n: { n: 5, g: 8, e: 12 } }, t: {
     de: 'Töte {n} Scavs per Headshot', en: 'Kill {n} Scavs with headshots', fr: 'Tue {n} Scavs en headshot' } },
   { id: 'bolt_action', cat: 'kill', lvl: 'n', t: {
     de: 'Töte einen PMC mit einem Repetiergewehr (Bolt-Action)', en: 'Kill a PMC with a bolt-action rifle', fr: 'Tue un PMC avec un fusil à verrou' } },
@@ -149,7 +158,7 @@ export const TASKS = [
     de: 'Finde eine Graphics card', en: 'Find a Graphics card', fr: 'Trouve une Graphics card' } },
   { id: 'roler', cat: 'loot', lvl: 'n', t: {
     de: 'Finde eine Roler Submariner oder ein Tetriz', en: 'Find a Roler Submariner or a Tetriz', fr: 'Trouve une Roler Submariner ou un Tetriz' } },
-  { id: 'collector', cat: 'loot', lvl: 'n', v: { n: { n: 1, g: 3, e: 5 } }, t: {
+  { id: 'collector', cat: 'loot', lvl: 'n', perMap: true, v: { n: { n: 1, g: 3, e: 5 } }, t: {
     de: 'Finde {n} Collector-[Item|Items] (Kappa) in einem Raid', en: 'Find {n} Collector [item|items] (Kappa) in one raid', fr: 'Trouve {n} [objet|objets] Collector (Kappa) en un raid' } },
   { id: 'marked_room', cat: 'loot', lvl: 'g', maps: ['customs', 'reserve', 'streets', 'lighthouse'], t: {
     de: 'Loote einen Marked Room', en: 'Loot a marked room', fr: 'Fouille une salle marquée (marked room)' } },
@@ -187,9 +196,9 @@ export const TASKS = [
     de: 'Extracte mit {n} geschwärzten [Körperteil|Körperteilen]', en: 'Extract with {n} blacked-out body [part|parts]', fr: 'Extrais avec {n} [partie|parties] du corps [détruite|détruites]' } },
   { id: 'chicken_nugget', cat: 'extract', lvl: 'g', t: {
     de: 'Chicken Nugget: Extracte, während nur noch Kopf und Thorax nicht geschwärzt sind', en: 'Chicken Nugget: extract with only head and thorax not blacked out', fr: 'Chicken Nugget : extrais avec seulement la tête et le thorax non détruits' } },
-  { id: 'pistol_raid', cat: 'extract', lvl: 'g', maps: ALL_BUT_FACTORY, v: { n: { n: 1, g: 1, e: 2 } }, t: {
+  { id: 'pistol_raid', cat: 'extract', lvl: 'g', maps: ALL_BUT_FACTORY, perMap: true, raidKills: true, v: { n: { n: 1, g: 1, e: 2 } }, t: {
     de: 'Pistol-Only-Raid: Extracte mit {n} [Kill|Kills]', en: 'Pistol-only raid: extract with {n} [kill|kills]', fr: 'Raid au pistolet uniquement : extrais avec {n} [élimination|éliminations]' } },
-  { id: 'armorless_raid', cat: 'extract', lvl: 'g', maps: ALL_BUT_FACTORY, v: { n: { n: 1, g: 1, e: 2 } }, t: {
+  { id: 'armorless_raid', cat: 'extract', lvl: 'g', maps: ALL_BUT_FACTORY, perMap: true, raidKills: true, v: { n: { n: 1, g: 1, e: 2 } }, t: {
     de: 'Raid ohne Rüstung: Extracte mit {n} [PMC-Kill|PMC-Kills]', en: 'No-armor raid: extract with {n} PMC [kill|kills]', fr: 'Raid sans armure : extrais avec {n} [élimination|éliminations] de PMC' } },
 
   // ---------------- Fun & Pech-Felder ----------------

@@ -55,6 +55,9 @@ const D = {
     tlLegend: '×Map = Scav-Ziele je Map: Interchange/Streets ×1.2 · Customs/Reserve ×1 · Lighthouse/Woods/Shoreline/Ground Zero ×0.75 · Factory ×0.5. ×0.75* = bei mehreren Maps und 2+ „Kills in einem Raid“-Feldern. Bei mehreren Maps bekommt jede „in einem Raid“-Aufgabe eine feste Map.',
     teamScale: 'Team-Skalierung: {n} Spieler pro Team → Ziele ×{f} (jede weitere Person +0.9; „Kills in einem Raid“ nur +0.6, auf Factory +0.25).',
     teamScaleStale: 'Spielerzahl oder Teams haben sich geändert. „Neues Board“ oder „Neues Spiel“ übernimmt die neue Team-Skalierung.',
+    twistActive: 'Boss-Änderung aktiv', twistIn: 'Boss-Änderung in {t}', twistLast: 'Boss-Änderung: letzte {p} %', insteadOf: 'statt',
+    twistToast: 'Boss-Änderung! Die Boss-Aufgaben haben sich geändert.',
+    twistLegend: 'Boss-Aufgaben ändern sich in den letzten 10 % der Spielzeit (+5 % je weiterer Boss-Aufgabe auf dem Board): Dann zählt stattdessen eine Scav-Aufgabe mit der Ausrüstung oder Waffe des Bosses.',
     per15: 'pro 15 Min.', poolInfo: '{n} passende Aufgaben', values: 'Werte N/G/E',
   },
   en: {
@@ -112,6 +115,9 @@ const D = {
     tlLegend: '×Map = Scav targets per map: Interchange/Streets ×1.2 · Customs/Reserve ×1 · Lighthouse/Woods/Shoreline/Ground Zero ×0.75 · Factory ×0.5. ×0.75* = with several maps and 2+ "kills in one raid" squares. With several maps every "in one raid" task gets a fixed map.',
     teamScale: 'Team scaling: {n} players per team → targets ×{f} (each extra person +0.9; "kills in one raid" only +0.6, on Factory +0.25).',
     teamScaleStale: 'Players or teams have changed. "New board" or "New game" applies the new team scaling.',
+    twistActive: 'Boss twist active', twistIn: 'Boss twist in {t}', twistLast: 'Boss twist: last {p} %', insteadOf: 'instead of',
+    twistToast: 'Boss twist! The boss tasks have changed.',
+    twistLegend: 'Boss tasks change in the last 10 % of the game time (+5 % per extra boss task on the board): then a Scav task with the boss\'s gear or weapon counts instead.',
     per15: 'per 15 min', poolInfo: '{n} matching tasks', values: 'Values N/G/E',
   },
   fr: {
@@ -169,6 +175,9 @@ const D = {
     tlLegend: '×Map = objectifs Scav par carte : Interchange/Streets ×1.2 · Customs/Reserve ×1 · Lighthouse/Woods/Shoreline/Ground Zero ×0.75 · Factory ×0.5. ×0.75* = avec plusieurs cartes et 2+ cases « éliminations en un raid ». Avec plusieurs cartes, chaque tâche « en un raid » reçoit une carte fixe.',
     teamScale: 'Échelle d\'équipe : {n} joueurs par équipe → objectifs ×{f} (chaque personne en plus +0.9 ; « éliminations en un raid » seulement +0.6, sur Factory +0.25).',
     teamScaleStale: 'Le nombre de joueurs ou les équipes ont changé. « Nouvelle grille » ou « Nouvelle partie » applique la nouvelle échelle.',
+    twistActive: 'Changement de boss actif', twistIn: 'Changement de boss dans {t}', twistLast: 'Changement de boss : derniers {p} %', insteadOf: 'au lieu de',
+    twistToast: 'Changement de boss ! Les tâches de boss ont changé.',
+    twistLegend: 'Les tâches de boss changent dans les derniers 10 % du temps (+5 % par tâche de boss en plus) : une tâche Scav avec l\'équipement ou l\'arme du boss compte alors à la place.',
     per15: 'par 15 min', poolInfo: '{n} tâches correspondantes', values: 'Valeurs N/B/E',
   },
 };

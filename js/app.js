@@ -1,8 +1,8 @@
 // Tarkov Bingo – Haupt-App (Lobby, Board, Einstellungen, Timer)
-import * as FB from './fb.js?v=4bb2cf31';
-import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=4bb2cf31';
-import * as E from './engine.js?v=4bb2cf31';
-import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=4bb2cf31';
+import * as FB from './fb.js?v=dcf67dbe';
+import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=dcf67dbe';
+import * as E from './engine.js?v=dcf67dbe';
+import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=dcf67dbe';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,7 +16,7 @@ const FS = { 3: '17px', 4: '15px', 5: '14px', 6: '12.5px', 7: '11.5px' };
 
 const S = {
   lang: detectLang(), t: null, uid: null, code: null, room: null, sel: null, unsub: null,
-  joined: false, res: null, endedSeen: false, filter: '', modal: false, noteSel: -1,
+  joined: false, res: null, endedSeen: false, twistSeen: null, filter: '', modal: false, noteSel: -1,
   priv: LS.get('tb_private', false), reveal: false,
 };
 const MASK = '•••••';
@@ -318,13 +318,21 @@ function renderTimer() {
   const modeName = t({ normal: 'modeNormal', coop: 'modeCoop', lockout: 'modeLockout' }[s.mode]);
   const key = JSON.stringify([label, host, st.running, st.ended, st.started, S.lang, modeName, s.size, s.skill]);
   setHTML($('#tbar'), `<span class="timer" id="tt">${fmtTime(st.rem)}</span>
-    <span class="timer-state" id="tst">${esc(label)}</span>
+    <span class="timer-state" id="tst">${esc(label)}</span><span class="twist-tag" id="twt"></span>
     <span class="mode-tag">${esc(modeName)} · ${s.size}×${s.size} · ${t('skill_' + s.skill)}</span>
     ${host ? `<div class="timer-ctrl">
       ${st.ended ? '' : st.running ? `<button class="btn" data-act="t-pause">${t('pause')}</button>`
         : `<button class="btn btn-p" data-act="t-start">${st.started ? t('resume') : t('start')}</button>`}
       <button class="btn" data-act="t-reset">${t('reset')}</button></div>` : ''}`, key);
   const tt = $('#tt'); if (tt) { tt.textContent = fmtTime(st.rem); tt.classList.toggle('low', st.rem != null && st.rem < 5 * 60000 && st.started); }
+  updateTwistTag();
+}
+function updateTwistTag() {
+  const el = $('#twt'); if (!el || !S.room) return;
+  const ts = E.twistState(S.room, FB.serverNow()), st = timerState();
+  el.classList.toggle('on', ts.active);
+  el.textContent = !ts.count || st.ended ? '' : ts.active ? t('twistActive')
+    : st.started ? t('twistIn', { t: fmtTime(ts.inMs) }) : t('twistLast', { p: Math.round(ts.frac * 100) });
 }
 
 function cellFill(holders, entsById) {
@@ -342,14 +350,17 @@ function renderBoard() {
   const entsById = Object.fromEntries(res.entities.map(e => [e.id, e]));
   const pv = priv(), me = S.room.players[S.uid] || {};
   const myColor = colorHex(me.color);
+  const twOn = E.twistState(S.room, FB.serverNow()).active;
   const html = `<div class="board" style="grid-template-columns:repeat(${b.size},1fr);--fs:${FS[b.size]};max-width:min(100%, calc(100vh - 150px));margin:0 auto">
     ${b.cells.map((c, i) => {
       const holders = res.cells[i]?.holders || [];
       const mine = !!(S.room.checks && S.room.checks[i] && S.room.checks[i][S.uid]);
-      const cls = ['cell', c.free ? 'free' : '', holders.length ? 'has' : '', mine ? 'mine' : '', S.sel === i ? 'sel' : '', pv.m[i] ? 'mark' : ''].join(' ');
-      return `<div class="${cls}" data-cell="${i}" style="--mc:${myColor}" title="${esc(E.cellText(c, S.lang))}">
+      const tw = twOn && c.v && c.v.tw;
+      const cls = ['cell', c.free ? 'free' : '', holders.length ? 'has' : '', mine ? 'mine' : '', S.sel === i ? 'sel' : '', pv.m[i] ? 'mark' : '', tw ? 'twist' : ''].join(' ');
+      const txt = E.cellText(c, S.lang, tw);
+      return `<div class="${cls}" data-cell="${i}" style="--mc:${myColor}" title="${esc(txt)}">
         ${holders.length ? `<span class="fill" style="${cellFill(holders, entsById)}"></span>` : ''}
-        <span class="tx">${esc(E.cellText(c, S.lang))}</span>${pv.n[i] ? `<span class="note">✎ ${esc(pv.n[i])}</span>` : ''}</div>`;
+        <span class="tx">${esc(txt)}</span>${tw ? `<span class="orig">${t('insteadOf')}: ${esc(E.cellText(c, S.lang))}</span>` : ''}${pv.n[i] ? `<span class="note">✎ ${esc(pv.n[i])}</span>` : ''}</div>`;
     }).join('')}</div>`;
   setHTML(wrap, html);
 }
@@ -397,7 +408,9 @@ function renderDetail() {
     const lockedOut = s.mode === 'lockout' && x.ent !== firstEnt;
     return `<span><i class="dot" style="background:${colorHex(p?.color)}"></i>${esc(p?.name || '?')} · ${fmtClock(x.ts)}${lockedOut ? ` <em>(${t('tooLate')})</em>` : ''}</span>`;
   }).concat(late.map(u => `<span><i class="dot" style="background:${colorHex(S.room.players[u]?.color)}"></i>${esc(S.room.players[u]?.name || '?')} <em>(${t('tooLate')})</em></span>`)).join('');
-  setHTML($('#d-top'), `<div class="dt">${esc(E.cellText(c, S.lang))}</div>
+  const twd = E.twistState(S.room, FB.serverNow()).active && c.v && c.v.tw;
+  setHTML($('#d-top'), `${twd ? `<div class="badge" style="border-color:var(--bad);color:var(--bad);margin-bottom:6px;display:inline-block">${t('twistActive')}</div>` : ''}
+    <div class="dt">${esc(E.cellText(c, S.lang, twd))}</div>${twd ? `<div class="small muted" style="text-decoration:line-through;margin:-4px 0 6px">${esc(E.cellText(c, S.lang))}</div>` : ''}
     ${task ? `<div class="small muted">${esc(mapsTxt)} · <span class="lvl-tag">${t('skill_' + (task.lvl || 'n'))}</span></div>` : ''}
     <div class="btn-row" style="margin-top:10px">
       <button class="btn ${checkedRaw ? '' : 'btn-p'}" data-act="toggle" ${c.free ? 'disabled' : ''}>${checkedRaw ? t('uncheck') : t('check')}</button>
@@ -475,7 +488,7 @@ function renderTaskModal() {
     ${host ? `<div class="code-row" style="margin-bottom:6px"><input type="text" id="custom-in" maxlength="120" placeholder="${t('customPh')}"><button class="btn btn-s" data-act="custom-add">${t('addCustom')}</button></div>` : ''}
     <div class="btn-row" style="margin-bottom:16px"><button class="btn btn-s" data-act="custom-export">${t('exportJson')}</button>
       ${host ? `<label class="btn btn-s">${t('importJson')}<input type="file" id="custom-import" accept=".json,application/json" hidden></label>` : ''}</div>
-    <div class="help" style="margin-bottom:8px">${t('tlLegend')}</div>
+    <div class="help" style="margin-bottom:4px">${t('tlLegend')}</div><div class="help" style="margin-bottom:8px">${t('twistLegend')}</div>
     <table class="tl"><thead><tr><th>${t('taskList')} (${rows.filter(r => r.on).length}/${TASKS.length})</th><th>${t('maps')}</th><th>${t('level')}</th><th>${t('values')}</th></tr></thead>
     <tbody>${rows.map(r => r.html).join('')}</tbody></table>`;
   if (!root.firstChild) {
@@ -679,6 +692,12 @@ setInterval(() => {
     FB.update(rref(), { 'timer/endedAt': tm.start + (tm.dur || 0) - (tm.acc || 0), 'timer/acc': tm.dur || 0, 'timer/start': null }).catch(() => {});
   }
   if (st.ended !== S.endedSeen) { S.endedSeen = st.ended; render(); }
+  const tw = E.twistState(S.room, FB.serverNow()).active;
+  if (tw !== S.twistSeen) {
+    if (tw && S.twistSeen === false) toast(t('twistToast'));
+    S.twistSeen = tw; render();
+  }
+  updateTwistTag();
 }, 250);
 
 // ---------------- Start ----------------

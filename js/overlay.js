@@ -1,7 +1,7 @@
 // OBS-Overlay: nur lesen. URL-Parameter: room, view=board|compact, lang=de|en|fr
-import * as FB from './fb.js?v=4bb2cf31';
-import * as E from './engine.js?v=4bb2cf31';
-import { makeT } from './i18n.js?v=4bb2cf31';
+import * as FB from './fb.js?v=dcf67dbe';
+import * as E from './engine.js?v=dcf67dbe';
+import { makeT } from './i18n.js?v=dcf67dbe';
 
 const P = new URLSearchParams(location.search);
 const code = (P.get('room') || '').toUpperCase();
@@ -49,6 +49,7 @@ function render() {
         <div class="sbar"><i style="width:${N ? e.count / N * 100 : 0}%;background:${hex(e.color)}"></i></div></div>
         <span class="snum">${e.count}/${N}</span></div>`).join('')}</div>`;
   } else {
+    const twOn = E.twistState(room, now).active;
     const cells = b ? b.cells.map((c, i) => {
       const hs = res.cells[i]?.holders || [];
       let fill = '';
@@ -57,7 +58,8 @@ function render() {
         const st = 100 / cols.length;
         fill = `<span class="fill" style="background:${cols.length === 1 ? cols[0] : `linear-gradient(135deg,${cols.map((x, k) => `${x} ${k * st}% ${(k + 1) * st}%`).join(',')})`}"></span>`;
       }
-      return `<div class="cell ${c.free ? 'free' : ''}">${fill}<span class="tx">${esc(E.cellText(c, lang))}</span></div>`;
+      const tw = twOn && c.v && c.v.tw;
+      return `<div class="cell ${c.free ? 'free' : ''} ${tw ? 'twist' : ''}">${fill}<span class="tx">${esc(E.cellText(c, lang, tw))}</span>${tw ? `<span class="orig">${esc(E.cellText(c, lang))}</span>` : ''}</div>`;
     }).join('') : '';
     html = `${win ? `<div class="ov-win">${esc(win)}</div>` : ''}
       <div class="ov-head"><span class="timer" id="tt"></span><span class="mode-tag">${esc(mode)}</span>
@@ -72,10 +74,13 @@ function tick() {
   const el = document.getElementById('tt'); if (!el || !room) return;
   el.textContent = fmt(E.timerRemaining(room.timer || {}, FB.serverNow()));
 }
-let endedSeen = null;
+let endedSeen = null, twistSeen = null;
 setInterval(() => {
   tick();
-  if (room) { const ended = E.timerEndAt(room.timer, FB.serverNow()) != null; if (ended !== endedSeen) { endedSeen = ended; render(); } }
+  if (room) {
+    const ended = E.timerEndAt(room.timer, FB.serverNow()) != null; if (ended !== endedSeen) { endedSeen = ended; render(); }
+    const tw = E.twistState(room, FB.serverNow()).active; if (tw !== twistSeen) { twistSeen = tw; render(); }
+  }
 }, 250);
 
 (async () => {

@@ -1,5 +1,5 @@
 // Tarkov Bingo – reine Logik (kein DOM, kein Firebase) → in Node testbar
-import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL } from './tasks.js?v=4bb2cf31';
+import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS } from './tasks.js?v=dcf67dbe';
 
 export const LEVELS = ['n', 'g', 'e'];
 export const TASK_BY_ID = Object.fromEntries(TASKS.map(t => [t.id, t]));
@@ -115,12 +115,18 @@ export function taskValues(t, s, rand, mapId, opts = {}) {
   const f = mapFactorFor(t, s, mapId) + (opts.boost ? 0.2 : 0);
   const tf = teamFactor(s.teamSize, teamStep(t, mapId || (s.maps.length === 1 ? s.maps[0] : undefined)));
   if (t.rate) v.n = roundNice((t.rate[s.skill] ?? t.rate.n) * (s.duration / 15) * f * tf);
+  const keys = t.scaleKeys || ['n'];
   if (t.v) for (const [k, byLvl] of Object.entries(t.v)) {
     let val = byLvl[s.skill] ?? byLvl.n;
-    const scaled = t.total || (k === 'n' && (f !== 1 || tf !== 1));
+    const sk = keys.includes(k);
+    const scaled = t.total || (sk && (f !== 1 || tf !== 1));
     if (t.total) val = val * s.duration / 120;
-    if (k === 'n') val = val * f * tf;
+    if (sk) val = val * f * tf;
     v[k] = scaled ? roundNice(val) : val;
+  }
+  if (t.weapon) {
+    const list = WEAPONS[t.weapon] || [];
+    v.w = list[Math.floor(rand() * list.length)] || '?';
   }
   if (t.outfit) {
     const list = s.outfits === 'all' ? s.outfitList : OUTFITS_CLASSIC;
@@ -167,6 +173,14 @@ export function generateBoard(settings, seed, layout = '') {
     const boost = hasN && rng(seed + '|boost|' + p.key)() < 0.1;
     const v = taskValues(p.t, s, rng(seed + '|v|' + p.t.id), p.map, { boost });
     if (cut && p.t.raidKills && typeof v.n === 'number') v.n = Math.max(1, Math.round(v.n * 0.75));
+    if (p.t.bosses) {
+      // Boss-Änderung: welcher Boss die Ersatz-Aufgabe am Ende vorgibt
+      const all = p.t.bosses === 'any' ? Object.keys(BOSS_MAPS) : p.t.bosses;
+      const here = all.filter(b => (BOSS_MAPS[b] || []).some(m => s.maps.includes(m)));
+      const cand = here.length ? here : all;
+      v.tw = cand[Math.floor(rng(seed + '|tw|' + p.key)() * cand.length)];
+      v.tn = roundNice(5 * teamFactor(s.teamSize, 0.9));
+    }
     if (p.map && (multi || p.t.showMap)) v.mp = p.map;
     return Object.keys(v).length ? { id: p.t.id, v } : { id: p.t.id };
   });
@@ -198,8 +212,29 @@ export function decodeCode(code) {
   };
 }
 
+// ---------- Boss-Änderung ----------
+// Letzte 10 % der Spielzeit, +5 % je weiterer Boss-Aufgabe auf dem Board. Nur wenn der Timer läuft oder lief.
+export function twistState(room, now) {
+  const cells = (room.board && room.board.cells) || [];
+  const count = cells.filter(c => c && c.v && c.v.tw).length;
+  const tm = room.timer || {};
+  const dur = tm.dur || 0;
+  if (!count || !dur) return { count, active: false, inMs: null, frac: 0 };
+  const frac = Math.min(1, 0.10 + 0.05 * (count - 1));
+  const rem = timerRemaining(tm, now);
+  const started = tm.start != null || (tm.acc || 0) > 0 || !!tm.endedAt;
+  const elapsed = dur - rem;
+  const at = dur * (1 - frac);
+  return { count, frac, active: started && elapsed >= at, inMs: Math.max(0, at - elapsed) };
+}
+export function twistText(cell, lang = 'de') {
+  const tw = cell && cell.v && cell.v.tw && TWISTS[cell.v.tw];
+  return tw ? fillText(tw[lang] || tw.en, { n: cell.v.tn }) : '';
+}
+
 // ---------- Text ----------
-export function cellText(cell, lang = 'de') {
+export function cellText(cell, lang = 'de', twist = false) {
+  if (twist && cell && cell.v && cell.v.tw) return twistText(cell, lang);
   if (!cell) return '';
   if (cell.free) return { de: 'Freies Feld', en: 'Free space', fr: 'Case libre' }[lang] || 'Free';
   if (cell.c) return cell.c;

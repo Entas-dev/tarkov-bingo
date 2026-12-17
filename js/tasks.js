@@ -12,6 +12,9 @@
 //   event  true = nur mit Event-Schalter
 //   laby   true = nur wenn Shoreline + Labyrinth gewählt
 //   outfit true = {o} wird durch ein Outfit ersetzt
+//   weapon  Kategorie aus WEAPONS: {w} wird durch eine zufällige Waffe dieser Kategorie ersetzt
+//   bosses  Boss-Aufgabe: Liste der Bosse (für die Boss-Änderung am Ende); 'any' = alle auf den gewählten Maps
+//   scaleKeys  welche Werte Team-/Boost-Skalierung bekommen (Standard: nur n)
 //   rate   Scavs pro 15 Minuten je Level (ersetzt v.n, z. B. Total-Scav-Kills)
 //   scav   true = Wert wird mit dem Map-Faktor skaliert (Scav-Dichte, siehe MAP_FACTOR)
 //   perMap  true = Aufgabe bekommt eine feste Map ("in einem Raid"); angezeigt, wenn mehrere Maps gewählt sind
@@ -25,6 +28,41 @@ const ALL_BUT_FACTORY = ['gz', 'customs', 'woods', 'shoreline', 'interchange', '
 
 // Scav-Dichte je Map (für Scav-Aufgaben)
 export const MAP_FACTOR = { interchange: 1.2, streets: 1.2, customs: 1, reserve: 1, lighthouse: 0.75, woods: 0.75, shoreline: 0.75, gz: 0.75, factory: 0.5, labs: 1 };
+
+// Waffen, die man bei Händlern (Prapor, Therapist, Skier, Peacekeeper, Mechanic, Ragman, Jaeger) kaufen kann – ohne Ref und Battle Pass.
+// Quelle: tarkov.dev, Stand 17.12.2026 (Basiswaffen der verkauften Presets).
+export const WEAPONS = {
+  ar: ["9A-91", "AK-101", "AK-102", "AK-103", "AK-104", "AK-105", "AK-12", "AK-308", "AK-74", "AK-74M", "AK-74N", "AKM", "AKMN", "AKMS", "AKMSN", "AKS-74N", "AKS-74U", "AKS-74UB", "AKS-74UN", "AS VAL", "AUG A1", "AUG A3", "G36", "HK 416A5", "M16A1", "M16A2", "M4A1", "MCX", "MDR", "Mk 16", "Mk 17", "Mk47", "NL545 DI", "NL545 GP", "QBZ-191", "RD-704", "SA58", "SPEAR 6.8", "SR-3M", "Type 20", "Velociraptor", "X-17"],
+  pistol: ["APB", "APS", "CR 200DS", "CR 50DS", "Desert Eagle L6", "FN 5-7", "FN 5-7 FDE", "Glock 17", "Glock 18C", "Glock 19X", "M1911A1", "M45A1", "M9A3", "MP-443 Grach", "P226R", "PB", "PL-15", "PM", "PM (t)", "SR-1MP", "TT", "USP .45"],
+  shotgun: ["590A1", "AA-12 Gen 1", "M3 Super 90", "M870", "MP-133", "MP-153", "MP-155", "MP-43-1C", "MTs-255-12", "Saiga-12K", "Saiga-12K FA", "Sawed-off", "TOZ-106"],
+  smg: ["MP5", "MP5K-N", "MP7A1", "MP9", "MPX", "P90", "PP-19-01", "PP-9 Klin", "PP-91 Kedr", "PP-91-01 Kedr-B", "PPSh41", "SR-2M", "UMP 45", "UZI", "UZI PRO Pistol", "Vector .45ACP", "Vector 9x19"],
+  sniper: ["AXMC", "DVL-10", "M700", "MP-18", "MXLR", "Mosin Infantry", "Mosin Sniper", "SV-98", "T-5000M", "TRG M10", "VPO-215 Gornostay"],
+  carbine: ["ADAR 2-15", "AK-545", "AK-545 Short", "OP-SKS", "SKS", "STM-9", "SVT-40", "Saiga-9", "TX-15 DML", "VPO-101", "VPO-136", "VPO-209"],
+  dmr: ["G28", "M1A", "Mk-18 Mjölnir", "RFB", "RSASS", "SR-25", "SVDS", "VSK-94"],
+  mg: ["RPD", "RPK-16"],
+};
+
+// Bosse: auf welchen Maps sie vorkommen (für Boss-Aufgaben und die Boss-Änderung am Ende)
+export const BOSS_MAPS = {
+  reshala: ['customs'], killa: ['interchange'], tagilla: ['factory'], sanitar: ['shoreline'], glukhar: ['reserve'],
+  shturman: ['woods'], kaban: ['streets'], kollontay: ['streets', 'gz'], goons: ['customs', 'woods', 'shoreline', 'lighthouse'],
+  partisan: ['customs', 'woods', 'shoreline', 'lighthouse'], cultist: ['customs', 'woods', 'shoreline', 'factory', 'gz'],
+};
+// Boss-Änderung: in den letzten 10 % der Spielzeit (+5 % je weiterer Boss-Aufgabe) wird aus der Boss-Aufgabe diese hier.
+export const TWISTS = {
+  killa: { de: 'Töte {n} Scavs mit dem Maska-Helm', en: 'Kill {n} Scavs wearing the Maska helmet', fr: 'Tue {n} Scavs avec le casque Maska' },
+  tagilla: { de: 'Töte {n} Scavs mit der Tagilla-Maske', en: 'Kill {n} Scavs wearing the Tagilla mask', fr: 'Tue {n} Scavs avec le masque de Tagilla' },
+  sanitar: { de: 'Töte {n} Scavs, während 2+ Stimulanzien-Effekte aktiv sind', en: 'Kill {n} Scavs while 2+ stimulant effects are active', fr: 'Tue {n} Scavs avec 2+ effets de stimulants actifs' },
+  reshala: { de: 'Töte {n} Scavs mit goldener TT und dunkler Brille', en: 'Kill {n} Scavs with a golden TT and dark glasses', fr: 'Tue {n} Scavs avec un TT doré et des lunettes sombres' },
+  glukhar: { de: 'Töte {n} Scavs mit einer M1A', en: 'Kill {n} Scavs with an M1A', fr: 'Tue {n} Scavs avec un M1A' },
+  shturman: { de: 'Töte {n} Scavs mit einer SVD', en: 'Kill {n} Scavs with an SVD', fr: 'Tue {n} Scavs avec un SVD' },
+  goons: { de: 'Töte {n} Scavs mit Birdeyes Rucksack und einer MCX', en: "Kill {n} Scavs wearing Birdeye's backpack and using an MCX", fr: 'Tue {n} Scavs avec le sac de Birdeye et un MCX' },
+  partisan: { de: 'Töte {n} Scavs mit einem Unterlauf-Granatwerfer (UBGL)', en: 'Kill {n} Scavs with an underbarrel grenade launcher (UBGL)', fr: 'Tue {n} Scavs avec un lance-grenades sous canon (UBGL)' },
+  kaban: { de: 'Töte {n} Scavs mit PKM oder PKP', en: 'Kill {n} Scavs with a PKM or PKP', fr: 'Tue {n} Scavs avec une PKM ou PKP' },
+  kollontay: { de: 'Töte {n} Scavs mit Riot-Helm und RPD', en: 'Kill {n} Scavs wearing a riot helmet and using an RPD', fr: 'Tue {n} Scavs avec un casque anti-émeute et une RPD' },
+  cultist: { de: 'Wirf ein Kultistenmesser in einen Marked Room', en: 'Throw a cultist knife into a marked room', fr: 'Jette un couteau de cultiste dans une marked room' },
+  blackdiv: { de: 'Töte {n} Scavs mit komplett schwarzer Waffe und Ausrüstung', en: 'Kill {n} Scavs with a fully black weapon and gear', fr: 'Tue {n} Scavs avec arme et équipement entièrement noirs' },
+};
 
 export const MAPS = [
   { id: 'gz', name: 'Ground Zero' },
@@ -123,26 +161,50 @@ export const TASKS = [
   { id: 'knife_finish', cat: 'kill', lvl: 'g', t: {
     de: 'Schieß einen PMC an und erledige ihn mit dem Messer', en: 'Shoot a PMC, then finish them with a knife', fr: 'Blesse un PMC puis achève-le au couteau' } },
 
+  // ---------------- Waffen (kaufbar bei Händlern, Kills über das ganze Spiel) ----------------
+  { id: 'weapon_pistol', cat: 'weapon', lvl: 'n', weapon: 'pistol', total: true, scaleKeys: ['n', 'm'], v: { n: { n: 3, g: 3, e: 3 }, m: { n: 20, g: 20, e: 20 } }, t: {
+    de: 'Töte {n} PMC[|s] oder {m} Scavs – Pistole: {w}', en: 'Kill {n} PMC[|s] or {m} Scavs – pistol: {w}', fr: 'Tue {n} PMC ou {m} Scavs – pistolet : {w}' } },
+  { id: 'weapon_ar', cat: 'weapon', lvl: 'n', weapon: 'ar', total: true, scaleKeys: ['n', 'm'], v: { n: { n: 10, g: 10, e: 10 }, m: { n: 50, g: 50, e: 50 } }, t: {
+    de: 'Töte {n} PMC[|s] oder {m} Scavs – Sturmgewehr: {w}', en: 'Kill {n} PMC[|s] or {m} Scavs – assault rifle: {w}', fr: 'Tue {n} PMC ou {m} Scavs – fusil d\'assaut : {w}' } },
+  { id: 'weapon_carbine', cat: 'weapon', lvl: 'n', weapon: 'carbine', total: true, scaleKeys: ['n', 'm'], v: { n: { n: 8, g: 8, e: 8 }, m: { n: 40, g: 40, e: 40 } }, t: {
+    de: 'Töte {n} PMC[|s] oder {m} Scavs – Karabiner: {w}', en: 'Kill {n} PMC[|s] or {m} Scavs – carbine: {w}', fr: 'Tue {n} PMC ou {m} Scavs – carabine : {w}' } },
+  { id: 'weapon_smg', cat: 'weapon', lvl: 'n', weapon: 'smg', total: true, scaleKeys: ['n', 'm'], v: { n: { n: 6, g: 6, e: 6 }, m: { n: 35, g: 35, e: 35 } }, t: {
+    de: 'Töte {n} PMC[|s] oder {m} Scavs – MP: {w}', en: 'Kill {n} PMC[|s] or {m} Scavs – SMG: {w}', fr: 'Tue {n} PMC ou {m} Scavs – PM : {w}' } },
+  { id: 'weapon_shotgun', cat: 'weapon', lvl: 'n', weapon: 'shotgun', total: true, scaleKeys: ['n', 'm'], v: { n: { n: 5, g: 5, e: 5 }, m: { n: 30, g: 30, e: 30 } }, t: {
+    de: 'Töte {n} PMC[|s] oder {m} Scavs – Schrotflinte: {w}', en: 'Kill {n} PMC[|s] or {m} Scavs – shotgun: {w}', fr: 'Tue {n} PMC ou {m} Scavs – fusil à pompe : {w}' } },
+  { id: 'weapon_dmr', cat: 'weapon', lvl: 'n', weapon: 'dmr', total: true, scaleKeys: ['n', 'm'], v: { n: { n: 6, g: 6, e: 6 }, m: { n: 35, g: 35, e: 35 } }, t: {
+    de: 'Töte {n} PMC[|s] oder {m} Scavs – DMR: {w}', en: 'Kill {n} PMC[|s] or {m} Scavs – DMR: {w}', fr: 'Tue {n} PMC ou {m} Scavs – DMR : {w}' } },
+  { id: 'weapon_sniper', cat: 'weapon', lvl: 'n', weapon: 'sniper', total: true, scaleKeys: ['n', 'm'], v: { n: { n: 4, g: 4, e: 4 }, m: { n: 25, g: 25, e: 25 } }, t: {
+    de: 'Töte {n} PMC[|s] oder {m} Scavs – Scharfschützengewehr: {w}', en: 'Kill {n} PMC[|s] or {m} Scavs – sniper rifle: {w}', fr: 'Tue {n} PMC ou {m} Scavs – fusil de précision : {w}' } },
+  { id: 'weapon_mg', cat: 'weapon', lvl: 'n', weapon: 'mg', total: true, scaleKeys: ['n', 'm'], v: { n: { n: 8, g: 8, e: 8 }, m: { n: 45, g: 45, e: 45 } }, t: {
+    de: 'Töte {n} PMC[|s] oder {m} Scavs – MG: {w}', en: 'Kill {n} PMC[|s] or {m} Scavs – machine gun: {w}', fr: 'Tue {n} PMC ou {m} Scavs – mitrailleuse : {w}' } },
+
   // ---------------- Bosse & Spezial-KI ----------------
-  { id: 'any_boss', cat: 'boss', lvl: 'g', maps: ALL_BUT_LABS, t: {
+  { id: 'any_boss', cat: 'boss', bosses: 'any', lvl: 'g', maps: ALL_BUT_LABS, t: {
     de: 'Töte einen beliebigen Boss', en: 'Kill any boss', fr: 'Tue n\'importe quel boss' } },
   { id: 'guards', cat: 'boss', lvl: 'n', maps: ['customs', 'woods', 'shoreline', 'reserve', 'streets', 'lighthouse', 'gz'], v: { n: { n: 3, g: 5, e: 7 } }, t: {
     de: 'Töte {n} Boss-Guards', en: 'Kill {n} boss guards', fr: 'Tue {n} gardes de boss' } },
-  { id: 'goon_partisan', cat: 'boss', lvl: 'g', maps: ['customs', 'woods', 'shoreline', 'lighthouse'], t: {
+  { id: 'goon_partisan', cat: 'boss', bosses: ['goons', 'partisan'], lvl: 'g', maps: ['customs', 'woods', 'shoreline', 'lighthouse'], t: {
     de: 'Töte einen Goon (Knight, Big Pipe, Birdeye) oder Partisan', en: 'Kill a Goon (Knight, Big Pipe, Birdeye) or Partisan', fr: 'Tue un Goon (Knight, Big Pipe, Birdeye) ou Partisan' } },
   { id: 'rogues', cat: 'boss', lvl: 'n', maps: ['lighthouse'], v: { n: { n: 1, g: 3, e: 5 } }, t: {
     de: 'Töte {n} [Rogue|Rogues]', en: 'Kill {n} [Rogue|Rogues]', fr: 'Tue {n} [Rogue|Rogues]' } },
   { id: 'raiders', cat: 'boss', lvl: 'g', maps: ['reserve', 'labs'], v: { n: { n: 3, g: 3, e: 5 } }, t: {
     de: 'Töte {n} Raider', en: 'Kill {n} Raiders', fr: 'Tue {n} Raiders' } },
-  { id: 'cultist', cat: 'boss', lvl: 'g', maps: ['customs', 'woods', 'shoreline', 'factory', 'gz'], t: {
+  { id: 'cultist', cat: 'boss', bosses: ['cultist'], lvl: 'g', maps: ['customs', 'woods', 'shoreline', 'factory', 'gz'], t: {
     de: 'Töte einen Kultisten', en: 'Kill a Cultist', fr: 'Tue un cultiste' } },
-  { id: 'killa_tagilla', cat: 'boss', lvl: 'g', maps: ['interchange', 'factory'], t: {
+  { id: 'killa_tagilla', cat: 'boss', bosses: ['killa', 'tagilla'], lvl: 'g', maps: ['interchange', 'factory'], t: {
     de: 'Töte Killa oder Tagilla', en: 'Kill Killa or Tagilla', fr: 'Tue Killa ou Tagilla' } },
-  { id: 'sanitar', cat: 'boss', lvl: 'g', maps: ['shoreline'], t: {
+  { id: 'sanitar', cat: 'boss', bosses: ['sanitar'], lvl: 'g', maps: ['shoreline'], t: {
     de: 'Töte Sanitar', en: 'Kill Sanitar', fr: 'Tue Sanitar' } },
-  { id: 'kaban_kollontay', cat: 'boss', lvl: 'g', maps: ['streets', 'gz'], t: {
+  { id: 'reshala', cat: 'boss', bosses: ['reshala'], lvl: 'g', maps: ['customs'], t: {
+    de: 'Töte Reshala', en: 'Kill Reshala', fr: 'Tue Reshala' } },
+  { id: 'glukhar', cat: 'boss', bosses: ['glukhar'], lvl: 'g', maps: ['reserve'], t: {
+    de: 'Töte Glukhar', en: 'Kill Glukhar', fr: 'Tue Glukhar' } },
+  { id: 'shturman', cat: 'boss', bosses: ['shturman'], lvl: 'g', maps: ['woods'], t: {
+    de: 'Töte Shturman', en: 'Kill Shturman', fr: 'Tue Shturman' } },
+  { id: 'kaban_kollontay', cat: 'boss', bosses: ['kaban', 'kollontay'], lvl: 'g', maps: ['streets', 'gz'], t: {
     de: 'Töte Kaban oder Kollontay', en: 'Kill Kaban or Kollontay', fr: 'Tue Kaban ou Kollontay' } },
-  { id: 'ks23_flash', cat: 'boss', lvl: 'g', maps: ALL_BUT_LABS, t: {
+  { id: 'ks23_flash', cat: 'boss', bosses: 'any', lvl: 'g', maps: ALL_BUT_LABS, t: {
     de: 'Blende einen Boss mit der KS-23 (Zvezda-Blendpatrone)', en: 'Flashbang a boss with the KS-23 (Zvezda shell)', fr: 'Aveugle un boss avec le KS-23 (cartouche Zvezda)' } },
   { id: 'boss5_event', cat: 'boss', lvl: 'e', event: true, t: {
     de: '5+ Boss-Kills in einem Raid (Event)', en: '5+ boss kills in one raid (event)', fr: '5+ boss tués en un raid (événement)' } },

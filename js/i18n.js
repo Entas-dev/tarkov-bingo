@@ -53,6 +53,8 @@ const D = {
     streamerHelp: 'Versteckt den Lobby-Code auf deinem Bildschirm (Kopfzeile, Adressleiste, OBS-Links). Kopieren und Einladungslink funktionieren weiter.',
     leave: 'Lobby verlassen', lobby: 'Lobby', free: 'Freies Feld', theme: 'Hell/Dunkel',
     tlLegend: '×Map = Scav-Ziele je Map: Interchange/Streets ×1.2 · Customs/Reserve ×1 · Lighthouse/Woods/Shoreline/Ground Zero ×0.75 · Factory ×0.5. ×0.75* = bei mehreren Maps und 2+ „Kills in einem Raid“-Feldern. Bei mehreren Maps bekommt jede „in einem Raid“-Aufgabe eine feste Map.',
+    teamScale: 'Team-Skalierung: {n} Spieler pro Team → Ziele ×{f} (jede weitere Person +0.9).',
+    teamScaleStale: 'Spielerzahl oder Teams haben sich geändert. „Neues Board“ oder „Neues Spiel“ übernimmt die neue Team-Skalierung.',
     per15: 'pro 15 Min.', poolInfo: '{n} passende Aufgaben', values: 'Werte N/G/E',
   },
   en: {
@@ -108,6 +110,8 @@ const D = {
     streamerHelp: 'Hides the lobby code on your screen (header, address bar, OBS links). Copy and invite link still work.',
     leave: 'Leave lobby', lobby: 'Lobby', free: 'Free space', theme: 'Light/Dark',
     tlLegend: '×Map = Scav targets per map: Interchange/Streets ×1.2 · Customs/Reserve ×1 · Lighthouse/Woods/Shoreline/Ground Zero ×0.75 · Factory ×0.5. ×0.75* = with several maps and 2+ "kills in one raid" squares. With several maps every "in one raid" task gets a fixed map.',
+    teamScale: 'Team scaling: {n} players per team → targets ×{f} (each extra person +0.9).',
+    teamScaleStale: 'Players or teams have changed. "New board" or "New game" applies the new team scaling.',
     per15: 'per 15 min', poolInfo: '{n} matching tasks', values: 'Values N/G/E',
   },
   fr: {
@@ -163,6 +167,8 @@ const D = {
     streamerHelp: 'Masque le code du salon sur ton écran (en-tête, barre d\'adresse, liens OBS). Copier et le lien d\'invitation fonctionnent toujours.',
     leave: 'Quitter le salon', lobby: 'Salon', free: 'Case libre', theme: 'Clair/Sombre',
     tlLegend: '×Map = objectifs Scav par carte : Interchange/Streets ×1.2 · Customs/Reserve ×1 · Lighthouse/Woods/Shoreline/Ground Zero ×0.75 · Factory ×0.5. ×0.75* = avec plusieurs cartes et 2+ cases « éliminations en un raid ». Avec plusieurs cartes, chaque tâche « en un raid » reçoit une carte fixe.',
+    teamScale: 'Échelle d\'équipe : {n} joueurs par équipe → objectifs ×{f} (chaque personne en plus +0.9).',
+    teamScaleStale: 'Le nombre de joueurs ou les équipes ont changé. « Nouvelle grille » ou « Nouvelle partie » applique la nouvelle échelle.',
     per15: 'par 15 min', poolInfo: '{n} tâches correspondantes', values: 'Valeurs N/B/E',
   },
 };

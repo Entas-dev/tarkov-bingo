@@ -1,8 +1,8 @@
 // Tarkov Bingo – Haupt-App (Lobby, Board, Einstellungen, Timer)
-import * as FB from './fb.js?v=871c4f0f';
-import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=871c4f0f';
-import * as E from './engine.js?v=871c4f0f';
-import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=871c4f0f';
+import * as FB from './fb.js?v=4da9793e';
+import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=4da9793e';
+import * as E from './engine.js?v=4da9793e';
+import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=4da9793e';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10,7 +10,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
-const BOARD_KEYS = ['size', 'skill', 'maps', 'laby', 'hardcore', 'events', 'outfits', 'outfitList', 'duration', 'custom', 'customTasks'];
+const BOARD_KEYS = ['teamSize', 'size', 'skill', 'maps', 'laby', 'hardcore', 'events', 'outfits', 'outfitList', 'duration', 'custom', 'customTasks'];
 const DURATIONS = [15, 30, 60, 120, 180, 240];
 const FS = { 3: '17px', 4: '15px', 5: '14px', 6: '12.5px', 7: '11.5px' };
 
@@ -218,8 +218,16 @@ function privKey() { return `tb_priv_${S.code}_${S.room?.board?.code || ''}`; }
 function priv() { return LS.get(privKey(), { m: {}, n: {} }); }
 function setPriv(p) { LS.set(privKey(), p); }
 
+function syncTeamSize() {
+  if (!isHost() || S.syncing) return;
+  const s = settings(), ts = E.teamSizeFor(S.room.players, s);
+  if (ts === s.teamSize || hasChecks() || !timerIdle()) return;
+  S.syncing = true;
+  saveSettings({ teamSize: ts }).finally(() => { S.syncing = false; });
+}
 function render() {
   if (!S.room) return;
+  syncTeamSize();
   const now = FB.serverNow();
   S.res = E.computeResults(S.room, now);
   renderHC(); renderSettings(); renderTimer(); renderBoard(); renderWinner(); renderDetail(); renderScore(); renderPlayers(); renderObs();
@@ -238,7 +246,7 @@ function seg(name, opts, cur, dis) {
 function renderSettings() {
   const s = settings(), host = isHost(), dis = !host;
   const b = S.room.board || {};
-  const key = JSON.stringify([s, host, S.lang, b.code, b.warnings, b.pool]);
+  const key = JSON.stringify([s, host, S.lang, b.code, b.warnings, b.pool, E.teamSizeFor(S.room.players, s)]);
   const names = COLOR_NAMES[S.lang] || COLOR_NAMES.en;
   const modeHelp = { normal: 'modeHelpNormal', coop: 'modeHelpCoop', lockout: 'modeHelpLockout' }[s.mode];
   const N = s.size * s.size;
@@ -277,7 +285,9 @@ function renderSettings() {
       ${seg('outfits', [['classic', t('outfitsClassic')], ['all', t('outfitsAll')]], s.outfits, dis)}
       ${s.outfits === 'all' ? `<div class="help">${t('outfitList')}</div><textarea id="outfit-list" rows="5" ${dis ? 'disabled' : ''}>${esc(s.outfitList.join('\n'))}</textarea>` : ''}</div>
     <div class="set-row"><div class="lbl">${t('teams')}</div>
-      ${seg('teams', [[0, t('teamsOff')], [2, '2'], [3, '3'], [4, '4']], s.teams, dis)}${teamRows}</div>
+      ${seg('teams', [[0, t('teamsOff')], [2, '2'], [3, '3'], [4, '4']], s.teams, dis)}${teamRows}
+      ${s.teamSize > 1 ? `<div class="help">${t('teamScale', { n: s.teamSize, f: E.teamFactor(s.teamSize).toFixed(2).replace(/0$/, '') })}</div>` : ''}
+      ${E.teamSizeFor(S.room.players, s) !== s.teamSize ? `<div class="warn">${t('teamScaleStale')}</div>` : ''}</div>
     <div class="set-row"><div class="lbl">${t('boardCode')}</div>
       <div class="code-row"><input type="text" id="code-in" value="${esc(b.code || '')}" ${dis ? 'disabled' : ''}>
         ${host ? `<button class="btn btn-s" data-act="load-code">${t('loadCode')}</button>` : `<button class="btn btn-s" data-act="copy-code">${t('copy')}</button>`}</div>
@@ -483,8 +493,9 @@ function timerIdle() { const tm = S.room.timer || {}; return tm.start == null &&
 async function saveSettings(patch) {
   if (!isHost()) { toast(t('hostOnly')); return; }
   const cur = settings(), next = { ...cur, ...patch };
+  next.teamSize = E.teamSizeFor(S.room.players, next);
   const up = { settings: next };
-  const regen = Object.keys(patch).some(k => BOARD_KEYS.includes(k));
+  const regen = Object.keys(patch).some(k => BOARD_KEYS.includes(k)) || next.teamSize !== cur.teamSize;
   if (regen) {
     if (hasChecks() && !confirm(t('regenConfirm'))) { delete $('#p-set').dataset.k; render(); return; }
     const b = S.room.board || {};
@@ -495,6 +506,7 @@ async function saveSettings(patch) {
   try { await FB.update(rref(), up); } catch (e) { console.error(e); toast('Error: ' + e.message); }
 }
 async function replaceBoard(next, seed, layout, extra = {}) {
+  next = { ...next, teamSize: E.teamSizeFor(S.room.players, next) };
   const up = { settings: next, board: boardData(next, seed, layout), checks: null, ...extra };
   try { await FB.update(rref(), up); S.sel = null; } catch (e) { console.error(e); toast('Error: ' + e.message); }
 }

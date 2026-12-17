@@ -101,7 +101,7 @@ export const TASKS = [
   { id: 'melee_pmc', cat: 'kill', lvl: 'g', t: {
     de: 'Töte einen PMC mit einer Nahkampfwaffe', en: 'Kill a PMC with a melee weapon', fr: 'Tue un PMC avec une arme de mêlée' } },
   { id: 'melee_raid', cat: 'kill', lvl: 'n', perMap: true, raidKills: true, v: { n: { n: 3, g: 5, e: 7 } }, t: {
-    de: '{n} Nahkampf-Kills in einem Raid', en: '{n} melee kills in one raid', fr: '{n} éliminations en mêlée en un raid' } },
+    de: '{n} Nahkampf-[Kill|Kills] in einem Raid', en: '{n} melee [kill|kills] in one raid', fr: '{n} [élimination|éliminations] en mêlée en un raid' } },
   { id: 'grenade_kill', cat: 'kill', lvl: 'n', t: {
     de: 'Töte einen Gegner mit einer Granate', en: 'Kill an enemy with a grenade', fr: 'Tue un ennemi avec une grenade' } },
   { id: 'gunsmith', cat: 'kill', lvl: 'n', t: {
@@ -147,7 +147,7 @@ export const TASKS = [
   { id: 'one_mag', cat: 'kill', lvl: 'g', t: {
     de: 'Töte 2 PMCs mit demselben Magazin', en: 'Kill 2 PMCs with the same magazine', fr: 'Tue 2 PMC avec le même chargeur' } },
   { id: 'scav_raid', cat: 'kill', lvl: 'n', maps: ALL_BUT_LABS, perMap: true, raidKills: true, scav: true, v: { n: { n: 10, g: 20, e: 30 } }, t: {
-    de: 'Töte {n} Scavs in einem Raid', en: 'Kill {n} Scavs in one raid', fr: 'Tue {n} Scavs en un raid' } },
+    de: 'Töte {n} [Scav|Scavs] in einem Raid', en: 'Kill {n} [Scav|Scavs] in one raid', fr: 'Tue {n} [Scav|Scavs] en un raid' } },
   { id: 'scav_heads', cat: 'kill', lvl: 'n', maps: ALL_BUT_LABS, v: { n: { n: 5, g: 8, e: 12 } }, t: {
     de: 'Töte {n} Scavs per Headshot', en: 'Kill {n} Scavs with headshots', fr: 'Tue {n} Scavs en headshot' } },
   { id: 'bolt_action', cat: 'kill', lvl: 'n', t: {

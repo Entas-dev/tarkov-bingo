@@ -1,7 +1,7 @@
 // OBS-Overlay: nur lesen. URL-Parameter: room, view=board|compact, lang=de|en|fr
-import * as FB from './fb.js?v=dcf67dbe';
-import * as E from './engine.js?v=dcf67dbe';
-import { makeT } from './i18n.js?v=dcf67dbe';
+import * as FB from './fb.js?v=4d7c72b6';
+import * as E from './engine.js?v=4d7c72b6';
+import { makeT } from './i18n.js?v=4d7c72b6';
 
 const P = new URLSearchParams(location.search);
 const code = (P.get('room') || '').toUpperCase();
@@ -50,6 +50,7 @@ function render() {
         <span class="snum">${e.count}/${N}</span></div>`).join('')}</div>`;
   } else {
     const twOn = E.twistState(room, now).active;
+    const halfOn = E.halveState(room, now).active;
     const cells = b ? b.cells.map((c, i) => {
       const hs = res.cells[i]?.holders || [];
       let fill = '';
@@ -59,7 +60,8 @@ function render() {
         fill = `<span class="fill" style="background:${cols.length === 1 ? cols[0] : `linear-gradient(135deg,${cols.map((x, k) => `${x} ${k * st}% ${(k + 1) * st}%`).join(',')})`}"></span>`;
       }
       const tw = twOn && c.v && c.v.tw;
-      return `<div class="cell ${c.free ? 'free' : ''} ${tw ? 'twist' : ''}">${fill}<span class="tx">${esc(E.cellText(c, lang, tw))}</span>${tw ? `<span class="orig">${esc(E.cellText(c, lang))}</span>` : ''}</div>`;
+      const half = halfOn && E.isHalvable(c) && hs.length < ents.length && !(s.mode === 'lockout' && hs.length);
+      return `<div class="cell ${c.free ? 'free' : ''} ${tw ? 'twist' : ''} ${half ? 'halved' : ''}">${fill}<span class="tx">${esc(E.cellText(c, lang, tw, half))}</span>${half ? `<span class="half-note">${esc(t('halvedNote', { n: c.v.n }))}</span>` : ''}${tw ? `<span class="orig">${esc(E.cellText(c, lang))}</span>` : ''}</div>`;
     }).join('') : '';
     html = `${win ? `<div class="ov-win">${esc(win)}</div>` : ''}
       <div class="ov-head"><span class="timer" id="tt"></span><span class="mode-tag">${esc(mode)}</span>
@@ -74,12 +76,13 @@ function tick() {
   const el = document.getElementById('tt'); if (!el || !room) return;
   el.textContent = fmt(E.timerRemaining(room.timer || {}, FB.serverNow()));
 }
-let endedSeen = null, twistSeen = null;
+let endedSeen = null, twistSeen = null, halfSeen = null;
 setInterval(() => {
   tick();
   if (room) {
     const ended = E.timerEndAt(room.timer, FB.serverNow()) != null; if (ended !== endedSeen) { endedSeen = ended; render(); }
     const tw = E.twistState(room, FB.serverNow()).active; if (tw !== twistSeen) { twistSeen = tw; render(); }
+    const hv = E.halveState(room, FB.serverNow()).active; if (hv !== halfSeen) { halfSeen = hv; render(); }
   }
 }, 250);
 

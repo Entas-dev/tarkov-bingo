@@ -1,8 +1,8 @@
 // Tarkov Bingo – Haupt-App (Lobby, Board, Einstellungen, Timer)
-import * as FB from './fb.js?v=dcf67dbe';
-import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=dcf67dbe';
-import * as E from './engine.js?v=dcf67dbe';
-import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=dcf67dbe';
+import * as FB from './fb.js?v=4d7c72b6';
+import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=4d7c72b6';
+import * as E from './engine.js?v=4d7c72b6';
+import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=4d7c72b6';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,7 +16,7 @@ const FS = { 3: '17px', 4: '15px', 5: '14px', 6: '12.5px', 7: '11.5px' };
 
 const S = {
   lang: detectLang(), t: null, uid: null, code: null, room: null, sel: null, unsub: null,
-  joined: false, res: null, endedSeen: false, twistSeen: null, filter: '', modal: false, noteSel: -1,
+  joined: false, res: null, endedSeen: false, twistSeen: null, halfSeen: null, filter: '', modal: false, noteSel: -1,
   priv: LS.get('tb_private', false), reveal: false,
 };
 const MASK = '•••••';
@@ -335,6 +335,13 @@ function updateTwistTag() {
     : st.started ? t('twistIn', { t: fmtTime(ts.inMs) }) : t('twistLast', { p: Math.round(ts.frac * 100) });
 }
 
+// Feld gilt für mich als erledigt: Lockout/Koop → irgendwer hat es, sonst mein Team/ich
+function cellDoneForMe(i) {
+  const holders = S.res?.cells[i]?.holders || [];
+  const mode = settings().mode;
+  if (mode === 'lockout' || mode === 'coop') return holders.length > 0;
+  return holders.includes(E.entityOf(S.room, S.uid));
+}
 function cellFill(holders, entsById) {
   if (!holders.length) return '';
   const cols = holders.map(h => colorHex(entsById[h]?.color));
@@ -351,16 +358,18 @@ function renderBoard() {
   const pv = priv(), me = S.room.players[S.uid] || {};
   const myColor = colorHex(me.color);
   const twOn = E.twistState(S.room, FB.serverNow()).active;
+  const halfOn = E.halveState(S.room, FB.serverNow()).active;
   const html = `<div class="board" style="grid-template-columns:repeat(${b.size},1fr);--fs:${FS[b.size]};max-width:min(100%, calc(100vh - 150px));margin:0 auto">
     ${b.cells.map((c, i) => {
       const holders = res.cells[i]?.holders || [];
       const mine = !!(S.room.checks && S.room.checks[i] && S.room.checks[i][S.uid]);
       const tw = twOn && c.v && c.v.tw;
-      const cls = ['cell', c.free ? 'free' : '', holders.length ? 'has' : '', mine ? 'mine' : '', S.sel === i ? 'sel' : '', pv.m[i] ? 'mark' : '', tw ? 'twist' : ''].join(' ');
-      const txt = E.cellText(c, S.lang, tw);
+      const half = halfOn && E.isHalvable(c) && !cellDoneForMe(i);
+      const cls = ['cell', c.free ? 'free' : '', holders.length ? 'has' : '', mine ? 'mine' : '', S.sel === i ? 'sel' : '', pv.m[i] ? 'mark' : '', tw ? 'twist' : '', half ? 'halved' : ''].join(' ');
+      const txt = E.cellText(c, S.lang, tw, half);
       return `<div class="${cls}" data-cell="${i}" style="--mc:${myColor}" title="${esc(txt)}">
         ${holders.length ? `<span class="fill" style="${cellFill(holders, entsById)}"></span>` : ''}
-        <span class="tx">${esc(txt)}</span>${tw ? `<span class="orig">${t('insteadOf')}: ${esc(E.cellText(c, S.lang))}</span>` : ''}${pv.n[i] ? `<span class="note">✎ ${esc(pv.n[i])}</span>` : ''}</div>`;
+        <span class="tx">${esc(txt)}</span>${tw ? `<span class="orig">${t('insteadOf')}: ${esc(E.cellText(c, S.lang))}</span>` : ''}${half ? `<span class="half-note">${t('halvedNote', { n: c.v.n })}</span>` : ''}${pv.n[i] ? `<span class="note">✎ ${esc(pv.n[i])}</span>` : ''}</div>`;
     }).join('')}</div>`;
   setHTML(wrap, html);
 }
@@ -409,8 +418,10 @@ function renderDetail() {
     return `<span><i class="dot" style="background:${colorHex(p?.color)}"></i>${esc(p?.name || '?')} · ${fmtClock(x.ts)}${lockedOut ? ` <em>(${t('tooLate')})</em>` : ''}</span>`;
   }).concat(late.map(u => `<span><i class="dot" style="background:${colorHex(S.room.players[u]?.color)}"></i>${esc(S.room.players[u]?.name || '?')} <em>(${t('tooLate')})</em></span>`)).join('');
   const twd = E.twistState(S.room, FB.serverNow()).active && c.v && c.v.tw;
+  const hd = !twd && E.halveState(S.room, FB.serverNow()).active && E.isHalvable(c) && !cellDoneForMe(i);
   setHTML($('#d-top'), `${twd ? `<div class="badge" style="border-color:var(--bad);color:var(--bad);margin-bottom:6px;display:inline-block">${t('twistActive')}</div>` : ''}
-    <div class="dt">${esc(E.cellText(c, S.lang, twd))}</div>${twd ? `<div class="small muted" style="text-decoration:line-through;margin:-4px 0 6px">${esc(E.cellText(c, S.lang))}</div>` : ''}
+    ${hd ? `<div class="badge" style="margin-bottom:6px;display:inline-block">${t('halvedNote', { n: c.v.n })}</div>` : ''}
+    <div class="dt">${esc(E.cellText(c, S.lang, twd, hd))}</div>${twd ? `<div class="small muted" style="text-decoration:line-through;margin:-4px 0 6px">${esc(E.cellText(c, S.lang))}</div>` : ''}
     ${task ? `<div class="small muted">${esc(mapsTxt)} · <span class="lvl-tag">${t('skill_' + (task.lvl || 'n'))}</span></div>` : ''}
     <div class="btn-row" style="margin-top:10px">
       <button class="btn ${checkedRaw ? '' : 'btn-p'}" data-act="toggle" ${c.free ? 'disabled' : ''}>${checkedRaw ? t('uncheck') : t('check')}</button>
@@ -488,7 +499,7 @@ function renderTaskModal() {
     ${host ? `<div class="code-row" style="margin-bottom:6px"><input type="text" id="custom-in" maxlength="120" placeholder="${t('customPh')}"><button class="btn btn-s" data-act="custom-add">${t('addCustom')}</button></div>` : ''}
     <div class="btn-row" style="margin-bottom:16px"><button class="btn btn-s" data-act="custom-export">${t('exportJson')}</button>
       ${host ? `<label class="btn btn-s">${t('importJson')}<input type="file" id="custom-import" accept=".json,application/json" hidden></label>` : ''}</div>
-    <div class="help" style="margin-bottom:4px">${t('tlLegend')}</div><div class="help" style="margin-bottom:8px">${t('twistLegend')}</div>
+    <div class="help" style="margin-bottom:4px">${t('tlLegend')}</div><div class="help" style="margin-bottom:4px">${t('twistLegend')}</div><div class="help" style="margin-bottom:8px">${t('halvedLegend')}</div>
     <table class="tl"><thead><tr><th>${t('taskList')} (${rows.filter(r => r.on).length}/${TASKS.length})</th><th>${t('maps')}</th><th>${t('level')}</th><th>${t('values')}</th></tr></thead>
     <tbody>${rows.map(r => r.html).join('')}</tbody></table>`;
   if (!root.firstChild) {
@@ -692,6 +703,12 @@ setInterval(() => {
     FB.update(rref(), { 'timer/endedAt': tm.start + (tm.dur || 0) - (tm.acc || 0), 'timer/acc': tm.dur || 0, 'timer/start': null }).catch(() => {});
   }
   if (st.ended !== S.endedSeen) { S.endedSeen = st.ended; render(); }
+  const hv = E.halveState(S.room, FB.serverNow()).active;
+  if (hv !== S.halfSeen) {
+    const any = (S.room.board?.cells || []).some(E.isHalvable);
+    if (hv && S.halfSeen === false && any) toast(t('halvedToast'));
+    S.halfSeen = hv; render();
+  }
   const tw = E.twistState(S.room, FB.serverNow()).active;
   if (tw !== S.twistSeen) {
     if (tw && S.twistSeen === false) toast(t('twistToast'));

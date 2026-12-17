@@ -1,5 +1,5 @@
 // Tarkov Bingo – reine Logik (kein DOM, kein Firebase) → in Node testbar
-import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS } from './tasks.js?v=dcf67dbe';
+import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS } from './tasks.js?v=4d7c72b6';
 
 export const LEVELS = ['n', 'g', 'e'];
 export const TASK_BY_ID = Object.fromEntries(TASKS.map(t => [t.id, t]));
@@ -227,14 +227,30 @@ export function twistState(room, now) {
   const at = dur * (1 - frac);
   return { count, frac, active: started && elapsed >= at, inMs: Math.max(0, at - elapsed) };
 }
+// "Kills in einem Raid": in den letzten 10 % der Spielzeit werden offene Ziele halbiert
+export function halveState(room, now) {
+  const tm = room.timer || {};
+  const dur = tm.dur || 0;
+  if (!dur) return { active: false, inMs: null };
+  const rem = timerRemaining(tm, now);
+  const started = tm.start != null || (tm.acc || 0) > 0 || !!tm.endedAt;
+  const at = dur * 0.9, elapsed = dur - rem;
+  return { active: started && elapsed >= at, inMs: Math.max(0, at - elapsed) };
+}
+export function isHalvable(cell) {
+  const t = cell && cell.id && TASK_BY_ID[cell.id];
+  return !!(t && t.raidKills && cell.v && typeof cell.v.n === 'number');
+}
+export function halfValue(n) { return Math.max(1, Math.ceil(n / 2)); }
 export function twistText(cell, lang = 'de') {
   const tw = cell && cell.v && cell.v.tw && TWISTS[cell.v.tw];
   return tw ? fillText(tw[lang] || tw.en, { n: cell.v.tn }) : '';
 }
 
 // ---------- Text ----------
-export function cellText(cell, lang = 'de', twist = false) {
+export function cellText(cell, lang = 'de', twist = false, half = false) {
   if (twist && cell && cell.v && cell.v.tw) return twistText(cell, lang);
+  if (half && isHalvable(cell)) cell = { ...cell, v: { ...cell.v, n: halfValue(cell.v.n) } };
   if (!cell) return '';
   if (cell.free) return { de: 'Freies Feld', en: 'Free space', fr: 'Case libre' }[lang] || 'Free';
   if (cell.c) return cell.c;

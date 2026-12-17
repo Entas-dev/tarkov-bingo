@@ -1,5 +1,5 @@
 // Tarkov Bingo – reine Logik (kein DOM, kein Firebase) → in Node testbar
-import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL } from './tasks.js?v=4da9793e';
+import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL } from './tasks.js?v=4bb2cf31';
 
 export const LEVELS = ['n', 'g', 'e'];
 export const TASK_BY_ID = Object.fromEntries(TASKS.map(t => [t.id, t]));
@@ -105,13 +105,15 @@ export function teamSizeFor(players, settings) {
   if (s.teams > 0) return Math.max(1, Math.round(n / s.teams * 10) / 10);
   return 1;
 }
-// Jede weitere Person im Team bringt 0.9× dazu: 2 Spieler = ×1.9, 3 Spieler = ×2.8
-export function teamFactor(size) { return size > 1 ? 1 + 0.9 * (size - 1) : 1; }
+// Jede weitere Person im Team bringt 0.9× dazu: 2 Spieler = ×1.9, 3 Spieler = ×2.8.
+// "Kills in einem Raid" nur +0.6 pro Person, auf Factory nur +0.25.
+export function teamStep(t, mapId) { return t && t.raidKills ? (mapId === 'factory' ? 0.25 : 0.6) : 0.9; }
+export function teamFactor(size, step = 0.9) { return size > 1 ? 1 + step * (size - 1) : 1; }
 // opts.boost: diese Aufgabe skaliert um 0.2 mehr als sonst (1/10-Chance je Board-Feld)
 export function taskValues(t, s, rand, mapId, opts = {}) {
   const v = {};
   const f = mapFactorFor(t, s, mapId) + (opts.boost ? 0.2 : 0);
-  const tf = teamFactor(s.teamSize);
+  const tf = teamFactor(s.teamSize, teamStep(t, mapId || (s.maps.length === 1 ? s.maps[0] : undefined)));
   if (t.rate) v.n = roundNice((t.rate[s.skill] ?? t.rate.n) * (s.duration / 15) * f * tf);
   if (t.v) for (const [k, byLvl] of Object.entries(t.v)) {
     let val = byLvl[s.skill] ?? byLvl.n;

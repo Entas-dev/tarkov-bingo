@@ -1,8 +1,8 @@
 // Tarkov Bingo – Haupt-App (Lobby, Board, Einstellungen, Timer)
-import * as FB from './fb.js?v=7af4f914';
-import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=7af4f914';
-import * as E from './engine.js?v=7af4f914';
-import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=7af4f914';
+import * as FB from './fb.js?v=b1a3bd83';
+import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=b1a3bd83';
+import * as E from './engine.js?v=b1a3bd83';
+import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=b1a3bd83';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10,7 +10,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
-const BOARD_KEYS = ['teamSize', 'size', 'skill', 'maps', 'laby', 'hardcore', 'events', 'outfits', 'outfitList', 'duration', 'custom', 'customTasks'];
+const BOARD_KEYS = ['teamSize', 'amount', 'size', 'skill', 'maps', 'laby', 'hardcore', 'events', 'outfits', 'outfitList', 'duration', 'custom', 'customTasks'];
 const DURATIONS = [15, 30, 60, 120, 180, 240];
 const FS = { 3: '17px', 4: '15px', 5: '14px', 6: '12.5px', 7: '11.5px' };
 const ICS = { 3: '30px', 4: '26px', 5: '22px', 6: '18px', 7: '15px' };
@@ -313,6 +313,9 @@ function renderSettings() {
         : seg('win', [['line', t('winLine')], ['blackout', t('winBlackout')], ['most', t('winMost')]], s.win, dis) + `<div class="help">${t('winHelp')}</div>`}</div>
     <div class="set-row"><div class="lbl">${t('size')}</div>${seg('size', E.SIZES.map(n => [n, n + '×' + n]), s.size, dis)}</div>
     <div class="set-row"><div class="lbl">${t('skill')}</div>${seg('skill', E.LEVELS.map(l => [l, t('skill_' + l)]), s.skill, dis)}</div>
+    <div class="set-row"><div class="lbl">${t('amount')} <span class="muted" id="amount-v">${s.amount} %</span></div>
+      <input type="range" id="amount" min="25" max="300" step="5" value="${s.amount}" ${dis ? 'disabled' : ''} style="width:100%;accent-color:var(--accent)">
+      <div class="help">${t('amountHelp')}</div></div>
     <div class="set-row"><div class="lbl">${t('duration')}</div>
       ${seg('duration', DURATIONS.map(m => [m, m < 60 ? m + ' ' + t('minutes') : (m / 60) + ' h']), s.duration, dis)}
       <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="small muted">${t('custom')}:</span>
@@ -716,6 +719,7 @@ document.addEventListener('contextmenu', e => {
 document.addEventListener('change', async e => {
   const el = e.target;
   if (el.dataset.setBool) return saveSettings({ [el.dataset.setBool]: el.checked });
+  if (el.id === 'amount') { const v = +el.value; if (v !== settings().amount) saveSettings({ amount: v }); return; }
   if (el.id === 'dur-custom') { const v = Math.round(+el.value); if (v >= 5 && v <= 720) saveSettings({ duration: v }); return; }
   if (el.id === 'outfit-list') { const list = el.value.split('\n').map(x => x.trim()).filter(Boolean); if (list.length) saveSettings({ outfitList: list }); return; }
   if (el.dataset.teamName) { const names = { ...settings().teamNames, [el.dataset.teamName]: el.value.trim().slice(0, 20) }; return saveSettings({ teamNames: names }); }
@@ -733,6 +737,7 @@ document.addEventListener('change', async e => {
 });
 const ovT = {};
 document.addEventListener('input', e => {
+  if (e.target.id === 'amount') { const l = $('#amount-v'); if (l) l.textContent = e.target.value + ' %'; return; }
   if (e.target.dataset && e.target.dataset.ov) {
     const k = e.target.dataset.ov, v = +e.target.value;
     const lab = $('#ov-' + k + '-v'); if (lab) lab.textContent = v + ' %';

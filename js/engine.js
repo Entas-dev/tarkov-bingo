@@ -1,5 +1,5 @@
 // Tarkov Bingo – reine Logik (kein DOM, kein Firebase) → in Node testbar
-import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS } from './tasks.js?v=7af4f914';
+import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS } from './tasks.js?v=b1a3bd83';
 
 export const LEVELS = ['n', 'g', 'e'];
 export const TASK_BY_ID = Object.fromEntries(TASKS.map(t => [t.id, t]));
@@ -16,7 +16,7 @@ export const DEFAULT_SETTINGS = {
   maps: MAPS.map(m => m.id), laby: false, hardcore: 0, events: false,
   outfits: 'classic', outfitList: OUTFITS_ALL.slice(), teams: 0,
   teamColors: { 1: 'green', 2: 'red', 3: 'blue', 4: 'yellow' }, teamNames: {},
-  custom: false, customTasks: [], teamSize: 1,
+  custom: false, customTasks: [], teamSize: 1, amount: 100,
 };
 
 // ---------- Zufall ----------
@@ -63,6 +63,7 @@ export function normalizeSettings(s) {
   o.teamColors = { ...DEFAULT_SETTINGS.teamColors, ...(o.teamColors || {}) };
   o.teamNames = o.teamNames || {};
   o.teamSize = Math.max(1, Math.round((+o.teamSize || 1) * 10) / 10);
+  o.amount = Math.min(300, Math.max(25, Math.round((+o.amount || 100) / 5) * 5));
   return o;
 }
 
@@ -114,14 +115,15 @@ export function taskValues(t, s, rand, mapId, opts = {}) {
   const v = {};
   const f = mapFactorFor(t, s, mapId) + (opts.boost ? 0.2 : 0);
   const tf = teamFactor(s.teamSize, teamStep(t, mapId || (s.maps.length === 1 ? s.maps[0] : undefined)));
-  if (t.rate) v.n = roundNice((t.rate[s.skill] ?? t.rate.n) * (s.duration / 15) * f * tf);
+  const am = s.amount / 100; // Mengen-Regler: alle Zielzahlen (Items, PMCs, Scavs)
+  if (t.rate) v.n = roundNice((t.rate[s.skill] ?? t.rate.n) * (s.duration / 15) * f * tf * am);
   const keys = t.scaleKeys || ['n'];
   if (t.v) for (const [k, byLvl] of Object.entries(t.v)) {
     let val = byLvl[s.skill] ?? byLvl.n;
     const sk = keys.includes(k);
-    const scaled = t.total || (sk && (f !== 1 || tf !== 1));
+    const scaled = t.total || (sk && (f !== 1 || tf !== 1 || am !== 1));
     if (t.total) val = val * s.duration / 120;
-    if (sk) val = val * f * tf;
+    if (sk) val = val * f * tf * am;
     v[k] = scaled ? roundNice(val) : val;
   }
   if (t.weapon) {
@@ -169,7 +171,7 @@ function makeCell(p, s, vseed, cut) {
     const here = all.filter(b => (BOSS_MAPS[b] || []).some(m => s.maps.includes(m)));
     const cand = here.length ? here : all;
     v.tw = cand[Math.floor(rng(vseed + '|tw|' + p.key)() * cand.length)];
-    v.tn = roundNice(5 * teamFactor(s.teamSize, 0.9));
+    v.tn = roundNice(5 * teamFactor(s.teamSize, 0.9) * s.amount / 100);
   }
   if (p.map && (multi || p.t.showMap)) v.mp = p.map;
   return Object.keys(v).length ? { id: p.t.id, v } : { id: p.t.id };
@@ -231,10 +233,10 @@ export function encodeCode(settings, seed, layout = '') {
   const s = normalizeSettings(settings);
   const mask = MAPS.reduce((acc, m, i) => s.maps.includes(m.id) ? acc | (1 << i) : acc, 0);
   const flags = (s.laby ? 1 : 0) | (s.events ? 2 : 0) | (s.hardcore === 1 ? 4 : 0) | (s.hardcore === 2 ? 8 : 0) | (s.outfits === 'all' ? 16 : 0) | (s.custom ? 32 : 0);
-  return `${s.size}${s.skill.toUpperCase()}-${mask.toString(36).toUpperCase()}-${flags.toString(36).toUpperCase()}-${s.duration}-${seed}${layout ? '.' + layout : ''}${s.teamSize > 1 ? '-T' + Math.round(s.teamSize * 10) : ''}`;
+  return `${s.size}${s.skill.toUpperCase()}-${mask.toString(36).toUpperCase()}-${flags.toString(36).toUpperCase()}-${s.duration}-${seed}${layout ? '.' + layout : ''}${s.teamSize > 1 ? '-T' + Math.round(s.teamSize * 10) : ''}${s.amount !== 100 ? '-A' + s.amount : ''}`;
 }
 export function decodeCode(code) {
-  const m = String(code || '').trim().toUpperCase().match(/^([3-7])([NGE])-([0-9A-Z]+)-([0-9A-Z]+)-(\d+)-([A-Z0-9]+)(?:\.([A-Z0-9]+))?(?:-T(\d+))?$/);
+  const m = String(code || '').trim().toUpperCase().match(/^([3-7])([NGE])-([0-9A-Z]+)-([0-9A-Z]+)-(\d+)-([A-Z0-9]+)(?:\.([A-Z0-9]+))?(?:-T(\d+))?(?:-A(\d+))?$/);
   if (!m) return null;
   const mask = parseInt(m[3], 36), flags = parseInt(m[4], 36);
   return {
@@ -242,7 +244,7 @@ export function decodeCode(code) {
       size: +m[1], skill: m[2].toLowerCase(),
       maps: MAPS.filter((_, i) => mask & (1 << i)).map(x => x.id),
       laby: !!(flags & 1), events: !!(flags & 2), hardcore: flags & 8 ? 2 : flags & 4 ? 1 : 0,
-      outfits: flags & 16 ? 'all' : 'classic', custom: !!(flags & 32), duration: +m[5], teamSize: m[8] ? +m[8] / 10 : 1,
+      outfits: flags & 16 ? 'all' : 'classic', custom: !!(flags & 32), duration: +m[5], teamSize: m[8] ? +m[8] / 10 : 1, amount: m[9] ? +m[9] : 100,
     },
     seed: m[6], layout: m[7] || '',
   };

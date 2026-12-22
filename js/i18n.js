@@ -63,6 +63,7 @@ const D = {
     rerollVote: 'Neu würfeln', rerollUnvote: 'Vote zurückziehen', rerollNow: 'Sofort neu würfeln (Host)', rerollVotes: 'Stimmen fürs Neu-Würfeln',
     rerollConfirm: 'Dieses Feld sofort neu würfeln? Häkchen auf diesem Feld werden gelöscht.', rerolled: 'Feld neu gewürfelt.', rerollNone: 'Keine passende neue Aufgabe übrig.',
     ovIcon: 'Overlay: Symbolgröße', ovFont: 'Overlay: Schriftgröße', ovSizeHelp: 'Die Regler wirken sofort auf dein OBS-Overlay, ohne die URL neu einzufügen. Nutze dafür die Links oben (sie enthalten deine Spieler-ID).',
+    amount: 'Menge (Zielzahlen)', amountHelp: 'Skaliert alle Zahlen: Items, PMCs und Scavs. 100 % = normal.',
     per15: 'pro 15 Min.', poolInfo: '{n} passende Aufgaben', values: 'Werte N/G/E',
   },
   en: {
@@ -128,6 +129,7 @@ const D = {
     rerollVote: 'Reroll', rerollUnvote: 'Withdraw vote', rerollNow: 'Reroll now (host)', rerollVotes: 'Votes to reroll',
     rerollConfirm: 'Reroll this square now? Checks on this square will be cleared.', rerolled: 'Square rerolled.', rerollNone: 'No suitable new task left.',
     ovIcon: 'Overlay: icon size', ovFont: 'Overlay: text size', ovSizeHelp: 'The sliders change your OBS overlay live, no need to paste the URL again. Use the links above (they contain your player ID).',
+    amount: 'Amount (targets)', amountHelp: 'Scales every number: items, PMCs and Scavs. 100 % = normal.',
     per15: 'per 15 min', poolInfo: '{n} matching tasks', values: 'Values N/G/E',
   },
   fr: {
@@ -193,6 +195,7 @@ const D = {
     rerollVote: 'Relancer', rerollUnvote: 'Retirer le vote', rerollNow: 'Relancer maintenant (hôte)', rerollVotes: 'Votes pour relancer',
     rerollConfirm: 'Relancer cette case maintenant ? Les coches de cette case seront effacées.', rerolled: 'Case relancée.', rerollNone: 'Plus aucune nouvelle tâche adaptée.',
     ovIcon: 'Overlay : taille des icônes', ovFont: 'Overlay : taille du texte', ovSizeHelp: 'Les curseurs modifient ton overlay OBS en direct, sans recoller l\'URL. Utilise les liens ci-dessus (ils contiennent ton ID de joueur).',
+    amount: 'Quantité (objectifs)', amountHelp: 'Ajuste tous les nombres : objets, PMC et Scavs. 100 % = normal.',
     per15: 'par 15 min', poolInfo: '{n} tâches correspondantes', values: 'Valeurs N/B/E',
   },
 };

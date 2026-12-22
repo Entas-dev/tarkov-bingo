@@ -223,3 +223,11 @@ body.overlay { background: transparent !important; background-image: none !impor
 .ov .cell.cc { color: #f2f0e8; }
 .ov-head .timer { font-size: 40px; } .ov-head .mode-tag { font-size: 18px; } .ov-score span { font-size: 22px; }
 .rr-badge { position: absolute; bottom: 2px; left: 4px; z-index: 3; font-size: 11px; font-weight: 700; color: var(--head); background: color-mix(in srgb, var(--bg) 70%, transparent); padding: 0 4px; }
+
+.ov-head { font-size: calc(16px * var(--ov-font, 1)); }
+.ov-head .timer { font-size: calc(40px * var(--ov-font, 1)); } .ov-head .mode-tag { font-size: calc(18px * var(--ov-font, 1)); }
+.ov-score span { font-size: calc(22px * var(--ov-font, 1)); }
+.ov-compact { font-size: calc(17px * var(--ov-font, 1)); } .ov-compact .timer { font-size: calc(36px * var(--ov-font, 1)); }
+.ov-win { font-size: calc(20px * var(--ov-font, 1)); }
+.ov .cell.cc { hyphens: none; overflow-wrap: normal; }
+.cc-num, .cc-map { white-space: nowrap; }

@@ -62,6 +62,7 @@ const D = {
     halvedNote: '½ – vorher {n}', halvedToast: 'Letzte 10 %: offene „Kills in einem Raid“-Ziele sind jetzt halbiert.',
     rerollVote: 'Neu würfeln', rerollUnvote: 'Vote zurückziehen', rerollNow: 'Sofort neu würfeln (Host)', rerollVotes: 'Stimmen fürs Neu-Würfeln',
     rerollConfirm: 'Dieses Feld sofort neu würfeln? Häkchen auf diesem Feld werden gelöscht.', rerolled: 'Feld neu gewürfelt.', rerollNone: 'Keine passende neue Aufgabe übrig.',
+    ovIcon: 'Overlay: Symbolgröße', ovFont: 'Overlay: Schriftgröße', ovSizeHelp: 'Die Regler wirken sofort auf dein OBS-Overlay, ohne die URL neu einzufügen. Nutze dafür die Links oben (sie enthalten deine Spieler-ID).',
     per15: 'pro 15 Min.', poolInfo: '{n} passende Aufgaben', values: 'Werte N/G/E',
   },
   en: {
@@ -126,6 +127,7 @@ const D = {
     halvedNote: '½ – was {n}', halvedToast: 'Last 10 %: open "kills in one raid" targets are now halved.',
     rerollVote: 'Reroll', rerollUnvote: 'Withdraw vote', rerollNow: 'Reroll now (host)', rerollVotes: 'Votes to reroll',
     rerollConfirm: 'Reroll this square now? Checks on this square will be cleared.', rerolled: 'Square rerolled.', rerollNone: 'No suitable new task left.',
+    ovIcon: 'Overlay: icon size', ovFont: 'Overlay: text size', ovSizeHelp: 'The sliders change your OBS overlay live, no need to paste the URL again. Use the links above (they contain your player ID).',
     per15: 'per 15 min', poolInfo: '{n} matching tasks', values: 'Values N/G/E',
   },
   fr: {
@@ -190,6 +192,7 @@ const D = {
     halvedNote: '½ – avant {n}', halvedToast: 'Derniers 10 % : les objectifs « éliminations en un raid » ouverts sont divisés par deux.',
     rerollVote: 'Relancer', rerollUnvote: 'Retirer le vote', rerollNow: 'Relancer maintenant (hôte)', rerollVotes: 'Votes pour relancer',
     rerollConfirm: 'Relancer cette case maintenant ? Les coches de cette case seront effacées.', rerolled: 'Case relancée.', rerollNone: 'Plus aucune nouvelle tâche adaptée.',
+    ovIcon: 'Overlay : taille des icônes', ovFont: 'Overlay : taille du texte', ovSizeHelp: 'Les curseurs modifient ton overlay OBS en direct, sans recoller l\'URL. Utilise les liens ci-dessus (ils contiennent ton ID de joueur).',
     per15: 'par 15 min', poolInfo: '{n} tâches correspondantes', values: 'Valeurs N/B/E',
   },
 };

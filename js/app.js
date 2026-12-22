@@ -1,8 +1,8 @@
 // Tarkov Bingo – Haupt-App (Lobby, Board, Einstellungen, Timer)
-import * as FB from './fb.js?v=822464b0';
-import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=822464b0';
-import * as E from './engine.js?v=822464b0';
-import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=822464b0';
+import * as FB from './fb.js?v=018bc9dd';
+import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=018bc9dd';
+import * as E from './engine.js?v=018bc9dd';
+import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=018bc9dd';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -512,13 +512,17 @@ function renderPlayers() {
 
 function obsUrl(view) {
   const base = location.origin + location.pathname.replace(/index\.html$/, '').replace(/\/?$/, '/');
-  return `${base}overlay.html?room=${S.code}&view=${view}&lang=${S.lang}`;
+  return `${base}overlay.html?room=${S.code}&view=${view}&lang=${S.lang}&p=${S.uid}`;
 }
+function ovSizes() { const o = S.room?.players?.[S.uid]?.ov || {}; return { icon: o.icon || 100, font: o.font || 100 }; }
 function renderObs() {
   setHTML($('#p-obs'), `<div class="panel-h"><h2>${t('obs')}</h2></div>
     ${['board', 'compact'].map(v => `<div class="obs-row"><span class="small muted">${t(v === 'board' ? 'obsBoard' : 'obsCompact')}</span>
       <div class="code-row"><input type="text" readonly value="${esc(S.priv ? obsUrl(v).replace(S.code, MASK) : obsUrl(v))}"><button class="btn btn-s" data-act="copy-obs" data-view="${v}">${t('copy')}</button></div></div>`).join('')}
-    <div class="help">${t('obsHelp')}</div>`, S.code + S.lang + S.priv);
+    ${['icon', 'font'].map(k => `<div class="set-row" style="margin:8px 0 4px"><div class="lbl">${t(k === 'icon' ? 'ovIcon' : 'ovFont')} <span class="muted" id="ov-${k}-v">${ovSizes()[k]} %</span></div>
+      <input type="range" min="50" max="300" step="5" value="${ovSizes()[k]}" data-ov="${k}" style="width:100%;accent-color:var(--accent)"></div>`).join('')}
+    <div class="help">${t('ovSizeHelp')}</div>
+    <div class="help">${t('obsHelp')}</div>`, S.code + S.lang + S.priv + JSON.stringify(ovSizes()));
 }
 
 // ---------------- Aufgabenliste (Modal) ----------------
@@ -727,7 +731,14 @@ document.addEventListener('change', async e => {
     } catch (err) { toast('JSON: ' + err.message); }
   }
 });
+const ovT = {};
 document.addEventListener('input', e => {
+  if (e.target.dataset && e.target.dataset.ov) {
+    const k = e.target.dataset.ov, v = +e.target.value;
+    const lab = $('#ov-' + k + '-v'); if (lab) lab.textContent = v + ' %';
+    clearTimeout(ovT[k]); ovT[k] = setTimeout(() => FB.set(rref(`players/${S.uid}/ov/${k}`), v).catch(err => toast(err.message)), 120);
+    return;
+  }
   if (e.target.id === 'd-notes' && S.sel != null) {
     const p = priv(); const v = e.target.value;
     const k = pk(S.sel);

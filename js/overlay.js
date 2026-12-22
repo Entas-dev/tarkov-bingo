@@ -1,7 +1,7 @@
 // OBS-Overlay: nur lesen. URL-Parameter: room, view=board|compact, lang=de|en|fr
-import * as FB from './fb.js?v=822464b0';
-import * as E from './engine.js?v=822464b0';
-import { makeT } from './i18n.js?v=822464b0';
+import * as FB from './fb.js?v=018bc9dd';
+import * as E from './engine.js?v=018bc9dd';
+import { makeT } from './i18n.js?v=018bc9dd';
 
 const P = new URLSearchParams(location.search);
 const code = (P.get('room') || '').toUpperCase();
@@ -11,8 +11,10 @@ const lang = ['de', 'en', 'fr'].includes(P.get('lang')) ? P.get('lang') : 'de';
 const t = makeT(lang);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hex = c => E.COLORS[c] || c || '#888';
-const FS = { 3: '24px', 4: '20px', 5: '17px', 6: '15px', 7: '13px' };
-const ICS = { 3: '44px', 4: '36px', 5: '30px', 6: '25px', 7: '21px' };
+// Grundgrößen (px) bei 100 %; Regler in der Lobby (players/<uid>/ov) oder URL &icon=150&font=130 skalieren sie
+const FS = { 3: 26, 4: 22, 5: 19, 6: 16.5, 7: 14.5 };
+const ICS = { 3: 50, 4: 42, 5: 35, 6: 29, 7: 24 };
+const pid = P.get('p') || '';
 const root = document.getElementById('ov');
 let room = null, lastKey = '';
 
@@ -41,6 +43,9 @@ function render() {
     win = w.reason === 'draw' ? t('draw') : w.reason === 'coopFail' ? t('coopFail') : s.mode === 'coop' ? t('coopWin') : t('winnerIs', { name: e ? name(e) : '?' });
   }
   const mode = t({ normal: 'modeNormal', coop: 'modeCoop', lockout: 'modeLockout' }[s.mode]);
+  const pov = (pid && room.players && room.players[pid] && room.players[pid].ov) || {};
+  const sc = { icon: (+P.get('icon') || pov.icon || 100) / 100, font: (+P.get('font') || pov.font || 100) / 100 };
+  document.documentElement.style.setProperty('--ov-font', sc.font);
   const score = ents.slice().sort((a, b2) => b2.count - a.count);
   let html;
   if (view === 'compact') {
@@ -75,7 +80,7 @@ function render() {
     html = `${win ? `<div class="ov-win">${esc(win)}</div>` : ''}
       <div class="ov-head"><span class="timer" id="tt"></span><span class="mode-tag">${esc(mode)}</span>
       <div class="ov-score">${score.map(e => `<span><i class="dot" style="width:13px;height:13px;background:${hex(e.color)}"></i>${esc(name(e))} ${e.count}</span>`).join('')}</div></div>
-      ${b ? `<div class="board" style="grid-template-columns:repeat(${b.size},1fr);--fs:${FS[b.size]};--ics:${ICS[b.size]}">${cells}</div>` : ''}`;
+      ${b ? `<div class="board" style="grid-template-columns:repeat(${b.size},1fr);--fs:${(FS[b.size] * sc.font).toFixed(1)}px;--ics:${(ICS[b.size] * sc.icon).toFixed(1)}px">${cells}</div>` : ''}`;
   }
   const key = html + lang;
   if (key !== lastKey) { root.innerHTML = html; lastKey = key; }

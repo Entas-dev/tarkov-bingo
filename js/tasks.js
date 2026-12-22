@@ -15,6 +15,9 @@
 //   weapon  Kategorie aus WEAPONS: {w} wird durch eine zufällige Waffe dieser Kategorie ersetzt
 //   bosses  Boss-Aufgabe: Liste der Bosse (für die Boss-Änderung am Ende); 'any' = alle auf den gewählten Maps
 //   scaleKeys  welche Werte Team-/Boost-Skalierung bekommen (Standard: nur n)
+//   noScale  Werte bleiben genau wie angegeben (keine Team-/Mengen-/Boost-Skalierung)
+//   weight   Häufigkeit (1 = normal, 0.35 = seltener)
+//   armband / distance  Spezialwerte: Armbinden-Liste {a} / Distanz {d} {d2}
 //   rate   Scavs pro 15 Minuten je Level (ersetzt v.n, z. B. Total-Scav-Kills)
 //   scav   true = Wert wird mit dem Map-Faktor skaliert (Scav-Dichte, siehe MAP_FACTOR)
 //   perMap  true = Aufgabe bekommt eine feste Map ("in einem Raid"); angezeigt, wenn mehrere Maps gewählt sind
@@ -78,20 +81,23 @@ export const MAPS = [
 ];
 
 // Outfits: "classic" = Tracksuit/Predator, "all" = ganze Liste (in den Einstellungen änderbar)
-export const OUTFITS_CLASSIC = ['Adik Tracksuit', 'Predator'];
-export const OUTFITS_ALL = [
-  'Adik Tracksuit', 'Predator', 'BEAR Three Stripes', 'BEAR Oldschool', 'BEAR Zaslon', 'BEAR G99', 'BEAR TIGR',
-  'BEAR Gorka SSO', 'BEAR Paladin', 'BEAR Nord', 'BEAR Instructor', 'USEC Woodland Infiltrator', 'USEC Night Patrol',
-  'USEC Urban Responder', 'USEC ScavTac', 'USEC Day Off', 'USEC Special Ops', 'USEC Fahrenheit', 'USEC Scadi',
-  'USEC TIER2', 'USEC Commando',
-];
+export const OUTFITS_CLASSIC = ['Adik tracksuit', 'Predator Upper'];
+// Alle Oberteile (BEAR + USEC, ohne Standard) laut offiziellem Wiki (Tactical clothing), Stand 22.12.2026
+export const OUTFITS_ALL = ['BEAR White Collar', 'Green Hawaii shirt', 'Red Hawaii', 'Orange Hawaii', 'Scorpion upper', 'Nocturnal upper', 'MC Black shirt', 'BEAR Senezh upper', 'BEAR Slavianka upper', 'BEAR Three Stripes upper', 'BEAR Arktika upper', 'BEAR Nord upper', 'BEAR Instructor upper', 'BEAR Vacation upper', 'BEAR Watch upper', 'BEAR Cocktail Criminal', 'BEAR Sumrak Reverse Side', 'BEAR Old Guard upper', 'Cultist jacket', 'PMC Operator', 'Snowman t-shirt', 'Grenadier t-shirt', 'BEAR Winter upper', 'Adik tracksuit', 'Rash guard (Cuirass)', 'Rash guard (Tatau)', 'Rash guard (Blue Raven)', 'BEAR QILO Leto', 'BEAR Miami Brushstroke', 'Skeleton longsleeve (Black)', 'Rash guard (Voron)', 'BEAR Lonsdale upper', 'Rash guard (Arena Gladiator)', 'BEAR Marathon upper', 'BEAR Longsleeve Flora', 'BEAR Longsleeve Flecktarn', 'QILO Topographic Blue', 'SBEU Mosquito t-shirt (Olive)', 'Mutkevich t-shirt (White)', 'SBEU Mosquito t-shirt (Coyote)', 'Saiga t-shirt', 'Mutkevich t-shirt (Black)', 'Fucker & Motherfucker t-shirt', 'BEAR Phoenix (Green)', 'Knives Only t-shirt', 'Gladiator t-shirt', 'Rash guard (Ice Dragon)', 'Rash guard (Blue Moss)', 'BEAR Gladiator upper', 'Skeleton longsleeve (Green)', 'Champion upper', 'Rash guard (Arena Warrior)', 'Rash guard (Boomba)', 'BEAR Biotics', 'Champion JP upper', 'BEAR Longsleeve Border EMR', 'QILO Topographic Green', 'Champion Scourge upper', 'BEAR Contractor', 'BEAR Grizzly', 'BEAR SPN upper', 'BEAR Summer Field upper', 'BEAR VOLK', 'FSB Fast Response', 'BEAR OPS MGS', 'BEAR Rash Guard', 'BEAR Classic', 'BEAR Boreas upper', 'BEAR Phoenix', 'BEAR Polo', 'BEAR Ghost Marksman', 'BEAR OPS MGS Black', 'BEAR Sumrak', 'BEAR Black Lynx', 'Predator Upper', 'BEAR Gladiator', 'BEAR Zaslon upper', 'BEAR TIGR upper', 'BEAR Telnik', 'BEAR G99 upper', 'USEC Range Specialist', 'Blue Hawaii shirt', 'USEC Gold Squadron upper', 'USEC ScavTac upper', 'USEC Gen 4 upper', 'USEC Fahrenheit upper', 'USEC Deadly Frog upper', 'USEC Special Ops upper', 'USEC Day Off upper', 'USEC Corsair upper', 'USEC Hangover Avenger', 'USEC Legionnaire Olive', 'USEC Veteran upper', 'USEC Winter upper', 'Rash guard (Gray Raven)', 'USEC QILO Blue Choco Chip', 'USEC Digital Miami', 'USEC Alone in Woods upper', 'USEC Longsleeve Desert Night', 'USEC Longsleeve Brushstroke', 'USEC Deadlift upper', 'USEC Mission (MultiCam)', 'Rash Guard (Tiger Stripe)', 'USEC Gladiator upper', 'Rash guard (Prepare for War)', 'USEC Fullmetal', 'USEC Longsleeve Tiger Stripe', 'USEC PCU Ironsight', 'USEC Aggressor TAC', 'USEC Mission', 'USEC BOSS Delta', 'USEC Adaptive Combat', 'USEC Troubleshooter', 'USEC Sandstone', 'USEC AC Ranger Green upper', 'USEC Softshell Flexion', 'USEC Chameleon', 'USEC Legionnaire upper', 'USEC Commando', 'USEC BOSS Delta MC', 'USEC VEKTOR', 'USEC Cereum', 'USEC Woodland Infiltrator upper', 'USEC Dead Vektor', 'USEC PCS MultiCam', 'USEC TIER2 upper', 'USEC Urban Responder upper', 'USEC Night Patrol'];
+// Armbinden laut tarkov.dev, ohne die Ending-Armbinden (For Humanity, Survivor, To Fall in the Darkness)
+export const ARMBANDS = ['ARENA', 'Alpha', 'BEAR', 'Beta', 'Blue', 'Candidate', 'DEADSKUL', 'Evasion', 'Green', 'HEAD, EYES Protection', 'Kiba Arms',
+  'LOOT Prayer', 'Labs', 'Lighthouse', 'Operator', 'Prestige 1', 'Prestige 2', 'Prestige 3', 'Prestige 4', 'Prestige 5', 'Prestige 6', 'Purple',
+  'RFARMY', 'Red', 'Release', 'Rivals 2020', 'SBEU KOMAR Protection', 'TerraGroup', 'Train Hard', 'UNTAR', 'USEC', 'White', 'Yellow',
+  'The Unheard', 'Forged In Beta', 'Khorovod'];
 
 export const TASKS = [
   // ---------------- Kills ----------------
   { id: 'hipfire', cat: 'kill', lvl: 'n', t: {
     de: 'Töte einen PMC aus der Hüfte (Hipfire)', en: 'Kill a PMC with a hipfire shot', fr: 'Tue un PMC en tir à la hanche' } },
-  { id: 'alpha', cat: 'kill', lvl: 'g', t: {
-    de: 'Töte einen Spieler mit Alpha-Armbinde', en: 'Kill a player wearing an Alpha armband', fr: 'Tue un joueur portant un brassard Alpha' } },
+  // Normal: beliebige Armbinde · Gut: 70 % der Armbinden · Extrem: 3 bestimmte ({a} = Liste)
+  { id: 'armband', cat: 'kill', lvl: 'n', armband: true, t: {
+    de: 'Töte einen PMC mit Armbinde', en: 'Kill a PMC wearing an armband', fr: 'Tue un PMC portant un brassard' }, tl: {
+    de: 'Töte einen PMC mit Armbinde: {a}', en: 'Kill a PMC wearing an armband: {a}', fr: 'Tue un PMC portant un brassard : {a}' } },
   { id: 'jumpshot', cat: 'kill', lvl: 'g', t: {
     de: 'Töte einen PMC im Sprung (Jump Shot)', en: 'Kill a PMC while jumping (jump shot)', fr: 'Tue un PMC en sautant (jump shot)' } },
   { id: 'pmc_total', cat: 'kill', lvl: 'n', total: true, v: { n: { n: 4, g: 6, e: 8 } }, t: {
@@ -113,7 +119,7 @@ export const TASKS = [
   { id: 'ubgl', cat: 'kill', lvl: 'g', t: {
     de: 'Töte einen PMC mit einem Unterlauf-Granatwerfer (UBGL)', en: 'Kill a PMC with an underbarrel grenade launcher (UBGL)', fr: 'Tue un PMC avec un lance-grenades sous canon (UBGL)' } },
   { id: 'rounds1000', cat: 'kill', lvl: 'n', perMap: true, t: {
-    de: 'Verschieße 1000 Schuss in einem Raid (RPD/PKP)', en: 'Fire 1000 rounds in one raid (RPD/PKP)', fr: 'Tire 1000 balles en un raid (RPD/PKP)' } },
+    de: 'Verschieße 200 Schuss in einem Raid (RPD/PKP)', en: 'Fire 200 rounds in one raid (RPD/PKP)', fr: 'Tire 200 balles en un raid (RPD/PKP)' } },
   { id: 'ags', cat: 'kill', lvl: 'g', t: {
     de: 'Töte einen Gegner mit dem AGS', en: 'Kill an enemy with the AGS', fr: 'Tue un ennemi avec l\'AGS' } },
   { id: 'participant', cat: 'kill', lvl: 'n', t: {
@@ -128,8 +134,12 @@ export const TASKS = [
     de: 'Töte einen PMC mit einer Pistole', en: 'Kill a PMC with a pistol', fr: 'Tue un PMC avec un pistolet' } },
   { id: 'shotgun', cat: 'kill', lvl: 'n', t: {
     de: 'Töte einen PMC mit einer Schrotflinte', en: 'Kill a PMC with a shotgun', fr: 'Tue un PMC avec un fusil à pompe' } },
-  { id: 'longshot', cat: 'kill', lvl: 'g', maps: ['woods', 'lighthouse', 'shoreline', 'customs', 'reserve', 'streets'], t: {
-    de: 'Töte einen PMC auf über 150 m (Streets: über 100 m)', en: 'Kill a PMC from over 150 m (Streets: over 100 m)', fr: 'Tue un PMC à plus de 150 m (Streets : plus de 100 m)' } },
+  // {d} = Distanz aus dem Regler (Standard 150 m), {d2} = Streets (2/3 davon)
+  { id: 'longshot', cat: 'kill', lvl: 'g', distance: true, maps: ['woods', 'lighthouse', 'shoreline', 'customs', 'reserve', 'streets'], t: {
+    de: 'Töte einen PMC auf über {d} m (Streets: über {d2} m)', en: 'Kill a PMC from over {d} m (Streets: over {d2} m)', fr: 'Tue un PMC à plus de {d} m (Streets : plus de {d2} m)' } },
+  // Bereich [von, bis] wird je Board gelost
+  { id: 'pmc_raid', cat: 'kill', lvl: 'n', perMap: true, raidKills: true, v: { n: { n: [2, 2], g: [3, 4], e: [4, 6] } }, t: {
+    de: 'Töte {n} PMCs in einem Raid', en: 'Kill {n} PMCs in one raid', fr: 'Tue {n} PMC en un raid' } },
   { id: 'naked_kill', cat: 'kill', lvl: 'n', v: { n: { n: 1, g: 2, e: 3 } }, t: {
     de: 'Töte {n} PMC[|s], ohne Rüstung oder Helm zu tragen', en: 'Kill {n} PMC[|s] without wearing armor or a helmet', fr: 'Tue {n} PMC sans porter d\'armure ni de casque' } },
   { id: 'fir_weapon', cat: 'kill', lvl: 'n', t: {
@@ -138,7 +148,7 @@ export const TASKS = [
     de: 'Töte einen PMC mit einer Waffe unter 50.000 ₽', en: 'Kill a PMC with a weapon worth under 50,000 ₽', fr: 'Tue un PMC avec une arme valant moins de 50 000 ₽' } },
   { id: 'headshots3', cat: 'kill', lvl: 'e', perMap: true, raidKills: true, v: { n: { n: 3, g: 3, e: 3 } }, t: {
     de: 'Töte {n} PMC[|s] per Headshot in einem Raid', en: 'Kill {n} PMC[|s] with headshots in one raid', fr: 'Tue {n} PMC en headshot en un raid' } },
-  { id: 'early_kill', cat: 'kill', lvl: 'n', v: { n: { n: 1, g: 1, e: 2 }, m: { n: 5, g: 3, e: 3 } }, t: {
+  { id: 'early_kill', cat: 'kill', lvl: 'g', noScale: true, v: { n: { n: 1, g: 1, e: 2 }, m: { n: 3, g: 3, e: 3 } }, t: {
     de: 'Töte {n} PMC[|s] in den ersten {m} Minuten eines Raids', en: 'Kill {n} PMC[|s] in the first {m} minutes of a raid', fr: 'Tue {n} PMC dans les {m} premières minutes d\'un raid' } },
   { id: 'scav_kills_pmc', cat: 'kill', lvl: 'e', t: {
     de: 'Töte als Scav einen PMC', en: 'Kill a PMC as a Scav', fr: 'Tue un PMC en tant que Scav' } },
@@ -190,7 +200,7 @@ export const TASKS = [
     de: 'Töte {n} [Rogue|Rogues]', en: 'Kill {n} [Rogue|Rogues]', fr: 'Tue {n} [Rogue|Rogues]' } },
   { id: 'raiders', cat: 'boss', lvl: 'g', maps: ['reserve', 'labs'], v: { n: { n: 3, g: 3, e: 5 } }, t: {
     de: 'Töte {n} Raider', en: 'Kill {n} Raiders', fr: 'Tue {n} Raiders' } },
-  { id: 'cultist', cat: 'boss', bosses: ['cultist'], lvl: 'g', maps: ['customs', 'woods', 'shoreline', 'factory', 'gz'], t: {
+  { id: 'cultist', cat: 'boss', bosses: ['cultist'], weight: 0.35, lvl: 'g', maps: ['customs', 'woods', 'shoreline', 'factory', 'gz'], t: {
     de: 'Töte einen Kultisten', en: 'Kill a Cultist', fr: 'Tue un cultiste' } },
   { id: 'killa_tagilla', cat: 'boss', bosses: ['killa', 'tagilla'], lvl: 'g', maps: ['interchange', 'factory'], t: {
     de: 'Töte Killa oder Tagilla', en: 'Kill Killa or Tagilla', fr: 'Tue Killa ou Tagilla' } },

@@ -234,3 +234,10 @@ body.overlay { background: transparent !important; background-image: none !impor
 
 .edit-box { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line2); }
 .lbl .ic { vertical-align: -5px; }
+
+.timer.ot { color: var(--warn); }
+details.adv { margin: 4px 0 12px; border: 1px solid var(--line); padding: 6px 10px; }
+details.adv summary { cursor: pointer; font-family: var(--font-h); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; color: var(--accent); }
+details.adv input[type=range] { width: 100%; accent-color: var(--accent); }
+.adv-row { margin: 6px 0; } .adv-row.off .small { opacity: .5; text-decoration: line-through; }
+.adv-row b { color: var(--head); }

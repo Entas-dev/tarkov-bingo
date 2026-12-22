@@ -1,7 +1,7 @@
 // OBS-Overlay: nur lesen. URL-Parameter: room, view=board|compact, lang=de|en|fr
-import * as FB from './fb.js?v=6912199a';
-import * as E from './engine.js?v=6912199a';
-import { makeT } from './i18n.js?v=6912199a';
+import * as FB from './fb.js?v=acd38d4a';
+import * as E from './engine.js?v=acd38d4a';
+import { makeT } from './i18n.js?v=acd38d4a';
 
 const P = new URLSearchParams(location.search);
 const code = (P.get('room') || '').toUpperCase();
@@ -88,7 +88,10 @@ function render() {
 }
 function tick() {
   const el = document.getElementById('tt'); if (!el || !room) return;
-  el.textContent = fmt(E.timerRemaining(room.timer || {}, FB.serverNow()));
+  const now = FB.serverNow(), rem = E.timerRemaining(room.timer || {}, now);
+  const end = E.timerEndAt(room.timer, now), over = E.gameEndAt(room, now) != null;
+  if (end != null && !over) { el.textContent = '+' + fmt(E.overtimeLeft(room, now)); el.classList.add('ot'); }
+  else { el.textContent = fmt(rem); el.classList.remove('ot'); }
 }
 let endedSeen = null, twistSeen = null, halfSeen = null;
 setInterval(() => {

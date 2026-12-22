@@ -1,5 +1,5 @@
 // Tarkov Bingo – reine Logik (kein DOM, kein Firebase) → in Node testbar
-import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS } from './tasks.js?v=6912199a';
+import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS, ARMBANDS } from './tasks.js?v=acd38d4a';
 
 export const LEVELS = ['n', 'g', 'e'];
 export const TASK_BY_ID = Object.fromEntries(TASKS.map(t => [t.id, t]));
@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS = {
   outfits: 'classic', outfitList: OUTFITS_ALL.slice(), teams: 0,
   teamColors: { 1: 'green', 2: 'red', 3: 'blue', 4: 'yellow' }, teamNames: {},
   custom: false, customTasks: [], teamSize: 1, amount: 100, weaponsOff: [], weaponAny: false,
+  overtime: 10, range: 150, dayNight: true, taskAmt: {},
 };
 
 // ---------- Zufall ----------
@@ -64,6 +65,10 @@ export function normalizeSettings(s) {
   o.teamNames = o.teamNames || {};
   o.teamSize = Math.max(1, Math.round((+o.teamSize || 1) * 10) / 10);
   o.weaponsOff = Array.isArray(o.weaponsOff) ? o.weaponsOff : [];
+  o.overtime = Math.max(0, Math.min(60, +o.overtime || 0));
+  o.range = Math.min(500, Math.max(25, Math.round((+o.range || 150) / 5) * 5));
+  o.dayNight = o.dayNight !== false;
+  o.taskAmt = o.taskAmt && typeof o.taskAmt === 'object' ? o.taskAmt : {};
   o.weaponAny = !!o.weaponAny;
   o.amount = Math.min(300, Math.max(25, Math.round((+o.amount || 100) / 5) * 5));
   return o;
@@ -77,6 +82,7 @@ export function isEligible(t, s) {
   if (t.flea && s.hardcore > 0) return false;
   if (t.minTime && s.duration < t.minTime) return false;
   if (t.minMaps && s.maps.length < t.minMaps) return false;
+  if (s.taskAmt && s.taskAmt[t.id] === 0) return false; // im Erweitert-Panel auf 0 % = aus
   return true;
 }
 export function eligibleTasks(settings) {
@@ -117,16 +123,24 @@ export function taskValues(t, s, rand, mapId, opts = {}) {
   const v = {};
   const f = mapFactorFor(t, s, mapId) + (opts.boost ? 0.2 : 0);
   const tf = teamFactor(s.teamSize, teamStep(t, mapId || (s.maps.length === 1 ? s.maps[0] : undefined)));
-  const am = s.amount / 100; // Mengen-Regler: alle Zielzahlen (Items, PMCs, Scavs)
+  // Mengen-Regler (alle Zielzahlen) × Regler dieser Aufgabe im Erweitert-Panel; noScale = Werte fest
+  const am = t.noScale ? 1 : (s.amount / 100) * ((s.taskAmt[t.id] ?? 100) / 100);
   if (t.rate) v.n = roundNice((t.rate[s.skill] ?? t.rate.n) * (s.duration / 15) * f * tf * am);
   const keys = t.scaleKeys || ['n'];
   if (t.v) for (const [k, byLvl] of Object.entries(t.v)) {
     let val = byLvl[s.skill] ?? byLvl.n;
-    const sk = keys.includes(k);
+    if (Array.isArray(val)) val = val[0] + Math.floor(rand() * (val[1] - val[0] + 1)); // Bereich [von, bis]
+    const sk = keys.includes(k) && !t.noScale;
     const scaled = t.total || (sk && (f !== 1 || tf !== 1 || am !== 1));
     if (t.total) val = val * s.duration / 120;
     if (sk) val = val * f * tf * am;
     v[k] = scaled ? roundNice(val) : val;
+  }
+  if (t.distance) { v.d = s.range; v.d2 = Math.max(10, Math.round(s.range * 2 / 3 / 10) * 10); }
+  if (t.armband && s.skill !== 'n') {
+    // Gut: 70 % der Armbinden, Extrem: 3 bestimmte
+    const k = s.skill === 'e' ? 3 : Math.round(ARMBANDS.length * 0.7);
+    v.ab = shuffle(ARMBANDS, rand).slice(0, k).sort();
   }
   if (t.weapon) {
     // '*' = beliebige Waffe der Kategorie; ausgeschlossene Waffen kommen nie vor
@@ -179,6 +193,23 @@ function makeCell(p, s, vseed, cut) {
   if (p.map && (multi || p.t.showMap)) v.mp = p.map;
   return Object.keys(v).length ? { id: p.t.id, v } : { id: p.t.id };
 }
+// Tag/Nacht: 10 % der Felder (Raid-Aufgaben) bekommen "im Tag-Raid" oder "im Nacht-Raid"
+function dnEligible(c) {
+  const t = c && c.id && TASK_BY_ID[c.id];
+  if (!t || t.laby || t.id === 'factory_night' || t.id === 'labs_survive') return false;
+  if (c.v && (c.v.mp === 'labs')) return false;
+  return !!(t.perMap || t.cat === 'extract' || t.id === 'longshot');
+}
+function assignDayNight(cells, s, seed) {
+  const N = cells.length, k = Math.round(N * 0.1);
+  if (!k) return;
+  const idx = shuffle(cells.map((c, i) => i).filter(i => dnEligible(cells[i])), rng(seed + '|dn'));
+  idx.slice(0, k).forEach(i => {
+    const c = cells[i];
+    const dn = rng(seed + '|dn|' + i)() < 0.5 ? 'day' : 'night';
+    c.v = { ...(c.v || {}), dn };
+  });
+}
 // Eindeutige Kennung des Feldinhalts (für Votes und private Notizen)
 export function cellSig(cell) {
   if (!cell) return '';
@@ -230,6 +261,9 @@ export function generateBoard(settings, seed, layout = '') {
   const pool = buildPool(s, seed);
   const orderSeed = [seed, s.skill, s.maps.join(','), s.laby, s.events, s.hardcore, s.duration, s.custom].join('|');
   let order = shuffle(pool, rng(orderSeed));
+  // Seltenere Aufgaben (weight < 1) rutschen mit passender Wahrscheinlichkeit ans Ende
+  const low = order.filter(p => p.kind === 'task' && p.t.weight != null && rng(seed + '|w|' + p.key)() > p.t.weight);
+  if (low.length) order = order.filter(p => !low.includes(p)).concat(low);
   const warnings = [];
   if (order.length < N && multi) {
     // Zu wenige Aufgaben → "in einem Raid"-Aufgaben zusätzlich auf anderen Maps
@@ -240,6 +274,7 @@ export function generateBoard(settings, seed, layout = '') {
   // Mehrere Maps + mehrere "Kills in einem Raid"-Felder → Ziele ×0.75 (sonst zu viel Zeitaufwand)
   const cut = multi && picked.filter(p => p.kind === 'task' && p.t.raidKills).length >= 2;
   const cells = picked.map(p => makeCell(p, s, seed, cut));
+  if (s.dayNight) assignDayNight(cells, s, seed);
   while (cells.length < N) cells.push({ free: true });
   const pos = shuffle([...Array(N).keys()], rng(seed + '|layout|' + layout + '|' + N));
   const placed = pos.map(i => cells[i]);
@@ -250,11 +285,11 @@ export function generateBoard(settings, seed, layout = '') {
 export function encodeCode(settings, seed, layout = '') {
   const s = normalizeSettings(settings);
   const mask = MAPS.reduce((acc, m, i) => s.maps.includes(m.id) ? acc | (1 << i) : acc, 0);
-  const flags = (s.laby ? 1 : 0) | (s.events ? 2 : 0) | (s.hardcore === 1 ? 4 : 0) | (s.hardcore === 2 ? 8 : 0) | (s.outfits === 'all' ? 16 : 0) | (s.custom ? 32 : 0);
-  return `${s.size}${s.skill.toUpperCase()}-${mask.toString(36).toUpperCase()}-${flags.toString(36).toUpperCase()}-${s.duration}-${seed}${layout ? '.' + layout : ''}${s.teamSize > 1 ? '-T' + Math.round(s.teamSize * 10) : ''}${s.amount !== 100 ? '-A' + s.amount : ''}`;
+  const flags = (s.laby ? 1 : 0) | (s.events ? 2 : 0) | (s.hardcore === 1 ? 4 : 0) | (s.hardcore === 2 ? 8 : 0) | (s.outfits === 'all' ? 16 : 0) | (s.custom ? 32 : 0) | (s.dayNight ? 64 : 0);
+  return `${s.size}${s.skill.toUpperCase()}-${mask.toString(36).toUpperCase()}-${flags.toString(36).toUpperCase()}-${s.duration}-${seed}${layout ? '.' + layout : ''}${s.teamSize > 1 ? '-T' + Math.round(s.teamSize * 10) : ''}${s.amount !== 100 ? '-A' + s.amount : ''}${s.range !== 150 ? '-R' + s.range : ''}`;
 }
 export function decodeCode(code) {
-  const m = String(code || '').trim().toUpperCase().match(/^([3-7])([NGE])-([0-9A-Z]+)-([0-9A-Z]+)-(\d+)-([A-Z0-9]+)(?:\.([A-Z0-9]+))?(?:-T(\d+))?(?:-A(\d+))?$/);
+  const m = String(code || '').trim().toUpperCase().match(/^([3-7])([NGE])-([0-9A-Z]+)-([0-9A-Z]+)-(\d+)-([A-Z0-9]+)(?:\.([A-Z0-9]+))?(?:-T(\d+))?(?:-A(\d+))?(?:-R(\d+))?$/);
   if (!m) return null;
   const mask = parseInt(m[3], 36), flags = parseInt(m[4], 36);
   return {
@@ -262,7 +297,7 @@ export function decodeCode(code) {
       size: +m[1], skill: m[2].toLowerCase(),
       maps: MAPS.filter((_, i) => mask & (1 << i)).map(x => x.id),
       laby: !!(flags & 1), events: !!(flags & 2), hardcore: flags & 8 ? 2 : flags & 4 ? 1 : 0,
-      outfits: flags & 16 ? 'all' : 'classic', custom: !!(flags & 32), duration: +m[5], teamSize: m[8] ? +m[8] / 10 : 1, amount: m[9] ? +m[9] : 100,
+      outfits: flags & 16 ? 'all' : 'classic', custom: !!(flags & 32), duration: +m[5], teamSize: m[8] ? +m[8] / 10 : 1, amount: m[9] ? +m[9] : 100, range: m[10] ? +m[10] : 150, dayNight: !!(flags & 64),
     },
     seed: m[6], layout: m[7] || '',
   };
@@ -292,9 +327,9 @@ export function iconFor(cell, twist = false) {
 
 // ---------- Kurzform fürs OBS-Overlay: Symbol + Zahl + Kurztext + Map ----------
 const SHORT = {
-  hipfire: 'Hipfire PMC', alpha: 'Alpha armband', jumpshot: 'Jump shot', pmc_total: 'PMCs total', kills_total: 'Scavs total',
+  hipfire: 'Hipfire PMC', armband: 'Armband (any)', pmc_raid: 'PMCs / raid', jumpshot: 'Jump shot', pmc_total: 'PMCs total', kills_total: 'Scavs total',
   melee_pmc: 'Melee PMC', melee_raid: 'Melee / raid', grenade_kill: 'Grenade kill', gunsmith: 'Gunsmith PMC', toz: 'TOZ / double barrel',
-  flashlights: '4 flashlights PMC', ubgl: 'UBGL PMC', rounds1000: '1000 rds RPD/PKP', ags: 'AGS kill', participant: 'Lobby player',
+  flashlights: '4 flashlights PMC', ubgl: 'UBGL PMC', rounds1000: '200 rds RPD/PKP', ags: 'AGS kill', participant: 'Lobby player',
   outfit: 'Outfit · {o}', sbih: 'Old SBIH', pistol: 'Pistol PMC', shotgun: 'Shotgun PMC', longshot: '150 m+ PMC', naked_kill: 'No armor PMC',
   fir_weapon: 'FIR weapon PMC', cheap_weapon: '<50k weapon PMC', headshots3: 'PMC HS / raid', early_kill: 'PMC first {m} min',
   scav_kills_pmc: 'PMC as Scav', night_kill: 'Night PMC', one_mag: '2 PMCs 1 mag', scav_raid: 'Scavs / raid', scav_heads: 'Scav HS',
@@ -328,7 +363,11 @@ export function compactCell(cell, twist = false, half = false) {
   const num = t.weapon ? `${n} / ${v.m}` : (typeof n === 'number' && !(n === 1 && !t.v?.n?.g && !t.rate) ? String(n) : '');
   const label = (SHORT[t.id] || t.id).replace('{o}', v.o || '').replace('{m}', v.m ?? '') + (t.weapon ? ` · ${v.w}` : '');
   const mp = v.mp || (t.maps && t.maps.length === 1 ? t.maps[0] : '');
-  return { icon, num, label: t.weapon ? `PMC / Scav · ${v.w === '*' ? 'any ' + (WEAPON_CAT_EN[t.weapon] || '') : v.w}` : label, map: mp ? (MAP_SHORT[mp] || mp) : '' };
+  let lbl = t.weapon ? `PMC / Scav · ${v.w === '*' ? 'any ' + (WEAPON_CAT_EN[t.weapon] || '') : v.w}` : label;
+  if (t.armband && v.ab) lbl = v.ab.length <= 3 ? 'Armband · ' + v.ab.join(' / ') : `Armband (${v.ab.length})`;
+  if (t.distance) lbl = `PMC ${v.d} m+`;
+  if (v.dn) lbl += v.dn === 'day' ? ' · day' : ' · night';
+  return { icon, num, label: lbl, map: mp ? (MAP_SHORT[mp] || mp) : '' };
 }
 
 // ---------- Boss-Änderung ----------
@@ -368,6 +407,7 @@ export function twistText(cell, lang = 'de') {
 
 // ---------- Text ----------
 const ANY_WORD = { de: 'beliebig', en: 'any', fr: 'au choix' };
+const DN_WORD = { de: { day: '(im Tag-Raid)', night: '(im Nacht-Raid)' }, en: { day: '(day raid)', night: '(night raid)' }, fr: { day: '(raid de jour)', night: '(raid de nuit)' } };
 export const WEAPON_CAT_EN = { pistol: 'pistol', ar: 'assault rifle', carbine: 'carbine', smg: 'SMG', shotgun: 'shotgun', dmr: 'DMR', sniper: 'bolt-action', mg: 'MG' };
 export function cellText(cell, lang = 'de', twist = false, half = false) {
   if (twist && cell && cell.v && cell.v.tw) return twistText(cell, lang);
@@ -377,16 +417,22 @@ export function cellText(cell, lang = 'de', twist = false, half = false) {
   if (cell.c) return cell.c;
   const t = TASK_BY_ID[cell.id];
   if (!t) return '?' + cell.id;
-  const vv = cell.v && cell.v.w === '*' ? { ...cell.v, w: ANY_WORD[lang] || ANY_WORD.en } : (cell.v || {});
-  const txt = fillText(t.t[lang] || t.t.en || t.t.de, vv);
+  let vv = cell.v && cell.v.w === '*' ? { ...cell.v, w: ANY_WORD[lang] || ANY_WORD.en } : (cell.v || {});
+  let tpl = t.t[lang] || t.t.en || t.t.de;
+  if (t.armband && vv.ab && vv.ab.length) {
+    tpl = t.tl[lang] || t.tl.en;
+    vv = { ...vv, a: vv.ab.length <= 3 ? vv.ab.join(' / ') : ({ de: 'eine von {k} erlaubten (siehe Details)', en: 'one of {k} allowed (see details)', fr: 'un des {k} autorisés (voir détails)' }[lang] || '').replace('{k}', vv.ab.length) };
+  }
+  const txt = fillText(tpl, vv);
   const mp = cell.v && cell.v.mp && MAPS.find(m => m.id === cell.v.mp);
-  return mp ? `${txt} ${({ de: 'auf', en: 'on', fr: 'sur' })[lang] || 'on'} ${mp.name}` : txt;
+  const withMap = mp ? `${txt} ${({ de: 'auf', en: 'on', fr: 'sur' })[lang] || 'on'} ${mp.name}` : txt;
+  return vv.dn ? withMap + ' ' + (DN_WORD[lang] || DN_WORD.en)[vv.dn] : withMap;
 }
 export function fillText(tpl, v) {
   const n = v.n;
   return tpl
     .replace(/\[([^\]|]*)\|([^\]]*)\]/g, (_, one, many) => (n === 1 ? one : many))
-    .replace(/\{(\w)\}/g, (_, k) => v[k] ?? '');
+    .replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 }
 
 // ---------- Timer ----------
@@ -444,12 +490,24 @@ function linesFor(size) {
 }
 
 // Liefert pro Feld, wer es hat, und pro Entity Punkte; bestimmt Sieger rein aus Zeitstempeln.
+// Nachspielzeit: nach Ablauf des Timers kann noch so lange abgehakt werden
+export function gameEndAt(room, now) {
+  const end = timerEndAt(room.timer, now);
+  if (end == null) return null;
+  const ge = end + normalizeSettings(room.settings).overtime * 60000;
+  return now >= ge ? ge : null;
+}
+export function overtimeLeft(room, now) {
+  const end = timerEndAt(room.timer, now);
+  if (end == null) return null;
+  return Math.max(0, end + normalizeSettings(room.settings).overtime * 60000 - now);
+}
 export function computeResults(room, now = Date.now()) {
   const s = normalizeSettings(room.settings);
   const board = room.board;
   if (!board || !board.cells) return { cells: [], entities: [], winner: null, ended: false };
   const size = board.size, N = size * size;
-  const endAt = timerEndAt(room.timer, now);
+  const endAt = gameEndAt(room, now);
   const ents = entitiesFor(room);
   const eIdx = Object.fromEntries(ents.map((e, i) => [e.id, i]));
   const times = ents.map(() => Array(N).fill(Infinity));

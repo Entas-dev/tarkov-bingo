@@ -1,8 +1,8 @@
 // Tarkov Bingo – Haupt-App (Lobby, Board, Einstellungen, Timer)
-import * as FB from './fb.js?v=6912199a';
-import { TASKS, MAPS, OUTFITS_ALL, WEAPONS } from './tasks.js?v=6912199a';
-import * as E from './engine.js?v=6912199a';
-import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=6912199a';
+import * as FB from './fb.js?v=acd38d4a';
+import { TASKS, MAPS, OUTFITS_ALL, WEAPONS } from './tasks.js?v=acd38d4a';
+import * as E from './engine.js?v=acd38d4a';
+import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=acd38d4a';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10,7 +10,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
-const BOARD_KEYS = ['teamSize', 'amount', 'weaponsOff', 'weaponAny', 'size', 'skill', 'maps', 'laby', 'hardcore', 'events', 'outfits', 'outfitList', 'duration', 'custom', 'customTasks'];
+const BOARD_KEYS = ['teamSize', 'amount', 'weaponsOff', 'weaponAny', 'range', 'dayNight', 'taskAmt', 'size', 'skill', 'maps', 'laby', 'hardcore', 'events', 'outfits', 'outfitList', 'duration', 'custom', 'customTasks'];
 const DURATIONS = [15, 30, 60, 120, 180, 240];
 const FS = { 3: '17px', 4: '15px', 5: '14px', 6: '12.5px', 7: '11.5px' };
 const ICS = { 3: '30px', 4: '26px', 5: '22px', 6: '18px', 7: '15px' };
@@ -288,10 +288,27 @@ function renderHC() {
 function seg(name, opts, cur, dis) {
   return `<div class="seg">${opts.map(([v, label]) => `<button class="seg-b ${String(v) === String(cur) ? 'on' : ''}" data-set="${name}" data-val="${esc(v)}" ${dis ? 'disabled' : ''}>${esc(label)}</button>`).join('')}</div>`;
 }
+// Erweitert: Distanz-Regler + Regler pro Aufgabe (0 % = Aufgabe aus)
+function advancedPanel(s, dis) {
+  const sv = s;
+  const rows = TASKS.filter(x => (x.rate || (x.v && x.v.n)) && !x.noScale)
+    .map(x => ({ x, txt: E.cellText({ id: x.id, v: E.taskValues(x, { ...sv, taskAmt: {} }, () => 0) }, S.lang) }))
+    .sort((a, b) => a.txt.localeCompare(b.txt, S.lang));
+  return `<details class="adv" ${S.advOpen ? 'open' : ''}><summary>${t('advanced')}</summary>
+    <div class="set-row"><div class="lbl">${t('range')} <span class="muted" id="range-v">${s.range} m</span></div>
+      <input type="range" id="range" min="25" max="500" step="5" value="${s.range}" ${dis ? 'disabled' : ''}>
+      <div class="help">${t('rangeHelp')}</div></div>
+    <div class="help" style="margin-bottom:8px">${t('taskAmtHelp')}</div>
+    ${rows.map(r => { const v = s.taskAmt[r.x.id] ?? 100; return `<div class="adv-row ${v === 0 ? 'off' : ''}">
+      <div class="small">${iconHtml(E.iconFor({ id: r.x.id }), 'ic-tl')}${esc(r.txt)} <b id="ta-${r.x.id}">${v === 0 ? t('hc0') : v + ' %'}</b></div>
+      <input type="range" min="0" max="300" step="5" value="${v}" data-ta="${r.x.id}" ${dis ? 'disabled' : ''}></div>`; }).join('')}
+    ${!dis && Object.keys(s.taskAmt).length ? `<button class="btn btn-s" data-act="ta-reset">${t('reset')}</button>` : ''}
+  </details>`;
+}
 function renderSettings() {
   const s = settings(), host = isHost(), dis = !host;
   const b = S.room.board || {};
-  const key = JSON.stringify([s, host, S.lang, b.code, b.warnings, b.pool, E.teamSizeFor(S.room.players, s), !!(b.edited || b.rr)]);
+  const key = JSON.stringify([s, host, S.lang, b.code, b.warnings, b.pool, E.teamSizeFor(S.room.players, s), !!(b.edited || b.rr), S.advOpen]);
   const names = COLOR_NAMES[S.lang] || COLOR_NAMES.en;
   const modeHelp = { normal: 'modeHelpNormal', coop: 'modeHelpCoop', lockout: 'modeHelpLockout' }[s.mode];
   const N = s.size * s.size;
@@ -321,6 +338,11 @@ function renderSettings() {
       ${seg('duration', DURATIONS.map(m => [m, m < 60 ? m + ' ' + t('minutes') : (m / 60) + ' h']), s.duration, dis)}
       <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="small muted">${t('custom')}:</span>
         <input type="number" id="dur-custom" min="5" max="720" step="5" value="${durCustom ? s.duration : ''}" placeholder="${s.duration}" style="width:90px" ${dis ? 'disabled' : ''}><span class="small muted">${t('minutes')}</span></div></div>
+    <div class="set-row"><div class="lbl">${t('overtime')}</div>
+      ${seg('overtime', [0, 5, 10, 15].map(m => [m, m ? m + ' ' + t('minutes') : t('hc0')]), s.overtime, dis)}
+      <div class="help">${t('overtimeHelp')}</div></div>
+    <div class="set-row"><label class="tog"><input type="checkbox" data-set-bool="dayNight" ${s.dayNight ? 'checked' : ''} ${dis ? 'disabled' : ''}> ${t('dayNight')}</label>
+      <div class="help">${t('dayNightHelp')}</div></div>
     <div class="set-row"><div class="lbl">${t('maps')}
         ${host ? `<button class="btn btn-s" data-act="maps-all" style="margin-left:auto">${t('all')}</button>` : ''}</div>
       <div class="chips">${MAPS.map(m => `<button class="chip ${s.maps.includes(m.id) ? 'on' : ''}" data-map="${m.id}" ${dis ? 'disabled' : ''}>${esc(m.name)}</button>`).join('')}</div>
@@ -344,6 +366,7 @@ function renderSettings() {
       <div class="code-row"><input type="text" id="code-in" value="${esc(b.code || '')}" ${dis ? 'disabled' : ''}>
         ${host ? `<button class="btn btn-s" data-act="load-code">${t('loadCode')}</button>` : `<button class="btn btn-s" data-act="copy-code">${t('copy')}</button>`}</div>
       <div class="help">${t('poolInfo', { n: b.pool ?? '–' })}</div>${warns}${b.edited || b.rr ? `<div class="warn">${t('boardEdited')}</div>` : ''}</div>
+    ${advancedPanel(s, dis)}
     ${host ? `<div class="btn-row"><button class="btn" data-act="new-board">${t('newBoard')}</button>
       <button class="btn" data-act="shuffle">${t('shuffle')}</button>
       <button class="btn btn-p" data-act="new-game">${t('newGame')}</button></div>` : ''}
@@ -362,13 +385,22 @@ function timerState() {
   const ended = !!tm.endedAt || (tm.start != null && rem <= 0);
   const running = tm.start != null && !ended;
   const started = running || (tm.acc || 0) > 0 || ended;
-  return { tm, rem, ended, running, started };
+  const ot = ended ? E.overtimeLeft(S.room, now) : null;
+  const over = ended && E.gameEndAt(S.room, now) != null; // Nachspielzeit vorbei → Spiel zu
+  const inOT = ended && !over;
+  return { tm, rem, ended, running, started, ot, over, inOT };
+}
+function paintTimer(st) {
+  const tt = $('#tt'); if (!tt) return;
+  tt.textContent = st.inOT ? '+' + fmtTime(st.ot) : fmtTime(st.rem);
+  tt.classList.toggle('low', !st.inOT && st.rem != null && st.rem < 5 * 60000 && st.started);
+  tt.classList.toggle('ot', !!st.inOT);
 }
 function renderTimer() {
   const st = timerState(), host = isHost(), s = settings();
-  const label = st.ended ? t('timeUp') : st.running ? '' : st.started ? t('paused') : t('notStarted');
+  const label = st.over ? t('timeUp') : st.inOT ? t('overtime') : st.running ? '' : st.started ? t('paused') : t('notStarted');
   const modeName = t({ normal: 'modeNormal', coop: 'modeCoop', lockout: 'modeLockout' }[s.mode]);
-  const key = JSON.stringify([label, host, st.running, st.ended, st.started, S.lang, modeName, s.size, s.skill]);
+  const key = JSON.stringify([label, host, st.running, st.ended, st.started, st.over, S.lang, modeName, s.size, s.skill]);
   setHTML($('#tbar'), `<span class="timer" id="tt">${fmtTime(st.rem)}</span>
     <span class="timer-state" id="tst">${esc(label)}</span><span class="twist-tag" id="twt"></span>
     <span class="mode-tag">${esc(modeName)} · ${s.size}×${s.size} · ${t('skill_' + s.skill)}</span>
@@ -376,7 +408,7 @@ function renderTimer() {
       ${st.ended ? '' : st.running ? `<button class="btn" data-act="t-pause">${t('pause')}</button>`
         : `<button class="btn btn-p" data-act="t-start">${st.started ? t('resume') : t('start')}</button>`}
       <button class="btn" data-act="t-reset">${t('reset')}</button></div>` : ''}`, key);
-  const tt = $('#tt'); if (tt) { tt.textContent = fmtTime(st.rem); tt.classList.toggle('low', st.rem != null && st.rem < 5 * 60000 && st.started); }
+  paintTimer(st);
   updateTwistTag();
 }
 function updateTwistTag() {
@@ -476,6 +508,7 @@ function renderDetail() {
     ${hd ? `<div class="badge" style="margin-bottom:6px;display:inline-block">${t('halvedNote', { n: c.v.n })}</div>` : ''}
     <div class="dt" style="display:flex;gap:10px;align-items:flex-start">${iconHtml(E.iconFor(c, twd), 'ic-dt')}<span>${esc(E.cellText(c, S.lang, twd, hd))}</span></div>${twd ? `<div class="small muted" style="text-decoration:line-through;margin:-4px 0 6px">${esc(E.cellText(c, S.lang))}</div>` : ''}
     ${task ? `<div class="small muted">${esc(mapsTxt)} · <span class="lvl-tag">${t('skill_' + (task.lvl || 'n'))}</span></div>` : ''}
+    ${c.v && c.v.ab && c.v.ab.length > 3 ? `<div class="small" style="margin-top:6px"><b>${t('armbandsAllowed')}:</b> ${esc(c.v.ab.join(', '))}</div>` : ''}
     <div class="btn-row" style="margin-top:10px">
       <button class="btn ${checkedRaw ? '' : 'btn-p'}" data-act="toggle" ${c.free ? 'disabled' : ''}>${checkedRaw ? t('uncheck') : t('check')}</button>
       <button class="btn" data-act="mark">${pv.m[pk(i)] ? t('unmark') : t('markWorking')}</button></div>
@@ -592,9 +625,12 @@ function renderTaskModal() {
   const f = S.filter.toLowerCase();
   const rows = TASKS.map(task => {
     const v = E.taskValues(task, s, () => 0);
-    const txt = E.fillText(task.t[S.lang] || task.t.en, v);
+    const txt = E.cellText({ id: task.id, v }, S.lang);
+    const fv = x => Array.isArray(x) ? (x[0] === x[1] ? x[0] : `${x[0]}–${x[1]}`) : x;
     let vals = task.rate ? `${task.rate.n}/${task.rate.g}/${task.rate.e} ${t('per15')}`
-      : task.v ? Object.entries(task.v).map(([k, o]) => `${k}: ${o.n}/${o.g}/${o.e}`).join(' · ') : '';
+      : task.v ? Object.entries(task.v).map(([k, o]) => `${k}: ${fv(o.n)}/${fv(o.g)}/${fv(o.e)}`).join(' · ') : '';
+    if (task.noScale) vals += ' · fix';
+    if (s.taskAmt[task.id] != null) vals += ` · ${s.taskAmt[task.id]} %`;
     if (task.scav) vals += ' · ×Map';
     if (task.raidKills) vals += ' · ×0.75*';
     const on = E.isEligible(task, s);
@@ -660,7 +696,7 @@ async function toggleCheck(i) {
   const r = rref(`checks/${i}/${S.uid}`);
   try {
     if (mine) { await FB.remove(r); return; }
-    if (timerState().ended) { toast(t('timeUp')); return; }
+    if (timerState().over) { toast(t('timeUp')); return; }
     const holders = S.res.cells[i]?.holders || [];
     if (settings().mode === 'lockout' && holders.length && holders[0] !== E.entityOf(S.room, S.uid)) { toast(t('lockedMsg')); return; }
     await FB.set(r, FB.serverTimestamp());
@@ -679,7 +715,7 @@ document.addEventListener('click', async e => {
   const segb = e.target.closest('[data-set]');
   if (segb && !segb.disabled) {
     const k = segb.dataset.set; let v = segb.dataset.val;
-    if (['size', 'duration', 'hardcore', 'teams'].includes(k)) v = +v;
+    if (['size', 'duration', 'hardcore', 'teams', 'overtime'].includes(k)) v = +v;
     if (String(settings()[k]) !== String(v)) saveSettings({ [k]: v });
     return;
   }
@@ -722,6 +758,7 @@ document.addEventListener('click', async e => {
     case 'maps-all': return saveSettings({ maps: MAPS.map(m => m.id) });
     case 'toggle': return S.sel != null && toggleCheck(S.sel);
     case 'mark': return S.sel != null && toggleMark(S.sel);
+    case 'ta-reset': return saveSettings({ taskAmt: {} });
     case 'ed-open': if (S.sel == null) return; S.edit = { i: S.sel, draft: JSON.parse(JSON.stringify(S.room.board.cells[S.sel])), rev: 1 }; return renderEditor();
     case 'ed-cancel': S.edit = null; return renderEditor();
     case 'ed-save': return S.edit && edSave();
@@ -776,6 +813,7 @@ async function saveSettingsCustom(list) {
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast(t('copied')); } catch (e) { prompt('', text); }
 }
+document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('adv')) S.advOpen = e.target.open; }, true);
 document.addEventListener('dblclick', e => {
   const cell = e.target.closest('[data-cell]'); if (!cell) return;
   S.sel = +cell.dataset.cell; toggleCheck(S.sel);
@@ -805,6 +843,12 @@ document.addEventListener('change', async e => {
     if (el.id === 'ed-text') { d.c = el.value; return edBump(); }
     return;
   }
+  if (el.id === 'range') { const v = +el.value; if (v !== settings().range) saveSettings({ range: v }); return; }
+  if (el.dataset && el.dataset.ta) {
+    const id = el.dataset.ta, v = +el.value, cur = { ...settings().taskAmt };
+    if (v === 100) delete cur[id]; else cur[id] = v;
+    return saveSettings({ taskAmt: cur });
+  }
   if (el.id === 'amount') { const v = +el.value; if (v !== settings().amount) saveSettings({ amount: v }); return; }
   if (el.id === 'dur-custom') { const v = Math.round(+el.value); if (v >= 5 && v <= 720) saveSettings({ duration: v }); return; }
   if (el.id === 'outfit-list') { const list = el.value.split('\n').map(x => x.trim()).filter(Boolean); if (list.length) saveSettings({ outfitList: list }); return; }
@@ -824,6 +868,8 @@ document.addEventListener('change', async e => {
 const ovT = {};
 document.addEventListener('input', e => {
   if (e.target.id === 'amount') { const l = $('#amount-v'); if (l) l.textContent = e.target.value + ' %'; return; }
+  if (e.target.id === 'range') { const l = $('#range-v'); if (l) l.textContent = e.target.value + ' m'; return; }
+  if (e.target.dataset && e.target.dataset.ta) { const l = $('#ta-' + e.target.dataset.ta); if (l) l.textContent = +e.target.value === 0 ? t('hc0') : e.target.value + ' %'; return; }
   if (e.target.dataset && e.target.dataset.ov) {
     const k = e.target.dataset.ov, v = +e.target.value;
     const lab = $('#ov-' + k + '-v'); if (lab) lab.textContent = v + ' %';
@@ -849,12 +895,13 @@ document.addEventListener('keydown', e => {
 setInterval(() => {
   if (!S.room || !S.joined) return;
   const st = timerState();
-  const tt = $('#tt'); if (tt) { tt.textContent = fmtTime(st.rem); tt.classList.toggle('low', st.rem != null && st.rem < 5 * 60000 && st.started); }
+  paintTimer(st);
   if (isHost() && st.tm.start != null && st.rem <= 0 && !st.tm.endedAt) {
     const tm = st.tm;
     FB.update(rref(), { 'timer/endedAt': tm.start + (tm.dur || 0) - (tm.acc || 0), 'timer/acc': tm.dur || 0, 'timer/start': null }).catch(() => {});
   }
-  if (st.ended !== S.endedSeen) { S.endedSeen = st.ended; render(); }
+  const endKey = st.ended + '|' + st.over;
+  if (endKey !== S.endedSeen) { S.endedSeen = endKey; render(); }
   const hv = E.halveState(S.room, FB.serverNow()).active;
   if (hv !== S.halfSeen) {
     const any = (S.room.board?.cells || []).some(E.isHalvable);

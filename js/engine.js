@@ -1,5 +1,5 @@
 // Tarkov Bingo – reine Logik (kein DOM, kein Firebase) → in Node testbar
-import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS } from './tasks.js?v=8138be7c';
+import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS } from './tasks.js?v=74ac9ce6';
 
 export const LEVELS = ['n', 'g', 'e'];
 export const TASK_BY_ID = Object.fromEntries(TASKS.map(t => [t.id, t]));
@@ -16,7 +16,7 @@ export const DEFAULT_SETTINGS = {
   maps: MAPS.map(m => m.id), laby: false, hardcore: 0, events: false,
   outfits: 'classic', outfitList: OUTFITS_ALL.slice(), teams: 0,
   teamColors: { 1: 'green', 2: 'red', 3: 'blue', 4: 'yellow' }, teamNames: {},
-  custom: false, customTasks: [], teamSize: 1, amount: 100,
+  custom: false, customTasks: [], teamSize: 1, amount: 100, weaponsOff: [], weaponAny: false,
 };
 
 // ---------- Zufall ----------
@@ -63,6 +63,8 @@ export function normalizeSettings(s) {
   o.teamColors = { ...DEFAULT_SETTINGS.teamColors, ...(o.teamColors || {}) };
   o.teamNames = o.teamNames || {};
   o.teamSize = Math.max(1, Math.round((+o.teamSize || 1) * 10) / 10);
+  o.weaponsOff = Array.isArray(o.weaponsOff) ? o.weaponsOff : [];
+  o.weaponAny = !!o.weaponAny;
   o.amount = Math.min(300, Math.max(25, Math.round((+o.amount || 100) / 5) * 5));
   return o;
 }
@@ -127,8 +129,9 @@ export function taskValues(t, s, rand, mapId, opts = {}) {
     v[k] = scaled ? roundNice(val) : val;
   }
   if (t.weapon) {
-    const list = WEAPONS[t.weapon] || [];
-    v.w = list[Math.floor(rand() * list.length)] || '?';
+    // '*' = beliebige Waffe der Kategorie; ausgeschlossene Waffen kommen nie vor
+    const list = (WEAPONS[t.weapon] || []).filter(w => !s.weaponsOff.includes(w));
+    v.w = s.weaponAny || !list.length ? '*' : list[Math.floor(rand() * list.length)];
   }
   if (t.outfit) {
     const list = s.outfits === 'all' ? s.outfitList : OUTFITS_CLASSIC;
@@ -204,6 +207,21 @@ export function rerollCell(settings, board, index, salt) {
   const others = cells.filter((c, i) => i !== index && c && c.id && TASK_BY_ID[c.id] && TASK_BY_ID[c.id].raidKills).length;
   const cut = multi && (others + (p.kind === 'task' && p.t.raidKills ? 1 : 0)) >= 2;
   return makeCell(p, s, board.seed + '|rr|' + salt, cut);
+}
+// Host-Editor: Feld mit einer bestimmten Aufgabe (und optional Map) neu aufbauen, mit Standardwerten
+export function buildCell(settings, board, index, taskId, map) {
+  const s = normalizeSettings(settings);
+  const t = TASK_BY_ID[taskId];
+  if (!t) return null;
+  const cells = board.cells || [];
+  const multi = s.maps.length > 1;
+  const cands = candMaps(t, s);
+  const m = t.perMap ? (map || cands[0] || s.maps[0]) : undefined;
+  const others = cells.filter((c, i) => i !== index && c && c.id && TASK_BY_ID[c.id] && TASK_BY_ID[c.id].raidKills).length;
+  const cut = multi && (others + (t.raidKills ? 1 : 0)) >= 2;
+  const cell = makeCell({ kind: 'task', t, map: m, key: t.id }, s, board.seed + '|edit|' + index, cut);
+  if (map) cell.v = { ...(cell.v || {}), mp: map };
+  return cell;
 }
 export function generateBoard(settings, seed, layout = '') {
   const s = normalizeSettings(settings);
@@ -310,7 +328,7 @@ export function compactCell(cell, twist = false, half = false) {
   const num = t.weapon ? `${n} / ${v.m}` : (typeof n === 'number' && !(n === 1 && !t.v?.n?.g && !t.rate) ? String(n) : '');
   const label = (SHORT[t.id] || t.id).replace('{o}', v.o || '').replace('{m}', v.m ?? '') + (t.weapon ? ` · ${v.w}` : '');
   const mp = v.mp || (t.maps && t.maps.length === 1 ? t.maps[0] : '');
-  return { icon, num, label: t.weapon ? `PMC / Scav · ${v.w}` : label, map: mp ? (MAP_SHORT[mp] || mp) : '' };
+  return { icon, num, label: t.weapon ? `PMC / Scav · ${v.w === '*' ? 'any ' + (WEAPON_CAT_EN[t.weapon] || '') : v.w}` : label, map: mp ? (MAP_SHORT[mp] || mp) : '' };
 }
 
 // ---------- Boss-Änderung ----------
@@ -349,6 +367,8 @@ export function twistText(cell, lang = 'de') {
 }
 
 // ---------- Text ----------
+const ANY_WORD = { de: 'beliebig', en: 'any', fr: 'au choix' };
+export const WEAPON_CAT_EN = { pistol: 'pistol', ar: 'assault rifle', carbine: 'carbine', smg: 'SMG', shotgun: 'shotgun', dmr: 'DMR', sniper: 'bolt-action', mg: 'MG' };
 export function cellText(cell, lang = 'de', twist = false, half = false) {
   if (twist && cell && cell.v && cell.v.tw) return twistText(cell, lang);
   if (half && isHalvable(cell)) cell = { ...cell, v: { ...cell.v, n: halfValue(cell.v.n) } };
@@ -357,7 +377,8 @@ export function cellText(cell, lang = 'de', twist = false, half = false) {
   if (cell.c) return cell.c;
   const t = TASK_BY_ID[cell.id];
   if (!t) return '?' + cell.id;
-  const txt = fillText(t.t[lang] || t.t.en || t.t.de, cell.v || {});
+  const vv = cell.v && cell.v.w === '*' ? { ...cell.v, w: ANY_WORD[lang] || ANY_WORD.en } : (cell.v || {});
+  const txt = fillText(t.t[lang] || t.t.en || t.t.de, vv);
   const mp = cell.v && cell.v.mp && MAPS.find(m => m.id === cell.v.mp);
   return mp ? `${txt} ${({ de: 'auf', en: 'on', fr: 'sur' })[lang] || 'on'} ${mp.name}` : txt;
 }

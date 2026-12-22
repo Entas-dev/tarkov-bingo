@@ -231,3 +231,6 @@ body.overlay { background: transparent !important; background-image: none !impor
 .ov-win { font-size: calc(20px * var(--ov-font, 1)); }
 .ov .cell.cc { hyphens: none; overflow-wrap: normal; }
 .cc-num, .cc-map { white-space: nowrap; }
+
+.edit-box { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line2); }
+.lbl .ic { vertical-align: -5px; }

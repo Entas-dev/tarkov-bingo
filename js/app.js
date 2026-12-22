@@ -1,8 +1,8 @@
 // Tarkov Bingo – Haupt-App (Lobby, Board, Einstellungen, Timer)
-import * as FB from './fb.js?v=8138be7c';
-import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=8138be7c';
-import * as E from './engine.js?v=8138be7c';
-import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=8138be7c';
+import * as FB from './fb.js?v=74ac9ce6';
+import { TASKS, MAPS, OUTFITS_ALL, WEAPONS } from './tasks.js?v=74ac9ce6';
+import * as E from './engine.js?v=74ac9ce6';
+import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=74ac9ce6';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10,7 +10,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
-const BOARD_KEYS = ['teamSize', 'amount', 'size', 'skill', 'maps', 'laby', 'hardcore', 'events', 'outfits', 'outfitList', 'duration', 'custom', 'customTasks'];
+const BOARD_KEYS = ['teamSize', 'amount', 'weaponsOff', 'weaponAny', 'size', 'skill', 'maps', 'laby', 'hardcore', 'events', 'outfits', 'outfitList', 'duration', 'custom', 'customTasks'];
 const DURATIONS = [15, 30, 60, 120, 180, 240];
 const FS = { 3: '17px', 4: '15px', 5: '14px', 6: '12.5px', 7: '11.5px' };
 const ICS = { 3: '30px', 4: '26px', 5: '22px', 6: '18px', 7: '15px' };
@@ -248,11 +248,11 @@ function gameShell() {
     <aside class="side-r">
       <div class="panel detail" id="p-det"><div id="d-top"></div>
         <div id="d-notes-wrap" class="hidden"><div class="set-row" style="margin:10px 0 0"><div class="lbl" id="d-notes-l"></div>
-        <textarea id="d-notes" maxlength="500"></textarea></div></div></div>
+        <textarea id="d-notes" maxlength="500"></textarea></div></div><div id="d-edit"></div></div>
       <div class="panel" id="p-score"></div>
       <div class="panel" id="p-pl"></div>
       <div class="panel" id="p-obs"></div>
-    </aside></div><div id="modal-root"></div>`;
+    </aside></div><div id="modal-root"></div><div id="wmodal-root"></div>`;
 }
 
 function privKey() { return `tb_priv_${S.code}_${S.room?.board?.code || ''}`; }
@@ -277,6 +277,7 @@ function render() {
   renderHC(); renderSettings(); renderTimer(); renderBoard(); renderWinner(); renderDetail(); renderScore(); renderPlayers(); renderObs();
   $('#hint').textContent = t('hint');
   if (S.modal) renderTaskModal();
+  renderEditor();
 }
 
 function renderHC() {
@@ -290,7 +291,7 @@ function seg(name, opts, cur, dis) {
 function renderSettings() {
   const s = settings(), host = isHost(), dis = !host;
   const b = S.room.board || {};
-  const key = JSON.stringify([s, host, S.lang, b.code, b.warnings, b.pool, E.teamSizeFor(S.room.players, s)]);
+  const key = JSON.stringify([s, host, S.lang, b.code, b.warnings, b.pool, E.teamSizeFor(S.room.players, s), !!(b.edited || b.rr)]);
   const names = COLOR_NAMES[S.lang] || COLOR_NAMES.en;
   const modeHelp = { normal: 'modeHelpNormal', coop: 'modeHelpCoop', lockout: 'modeHelpLockout' }[s.mode];
   const N = s.size * s.size;
@@ -331,6 +332,10 @@ function renderSettings() {
     <div class="set-row"><div class="lbl">${t('outfits')}</div>
       ${seg('outfits', [['classic', t('outfitsClassic')], ['all', t('outfitsAll')]], s.outfits, dis)}
       ${s.outfits === 'all' ? `<div class="help">${t('outfitList')}</div><textarea id="outfit-list" rows="5" ${dis ? 'disabled' : ''}>${esc(s.outfitList.join('\n'))}</textarea>` : ''}</div>
+    <div class="set-row"><div class="lbl">${t('weapons')}</div>
+      <label class="tog"><input type="checkbox" data-set-bool="weaponAny" ${s.weaponAny ? 'checked' : ''} ${dis ? 'disabled' : ''}> ${t('weaponAny')}</label>
+      <div style="margin-top:6px"><button class="btn btn-s" data-act="weapons">${t('weaponsEdit')}</button>
+      ${s.weaponsOff.length ? `<span class="small muted"> ${t('weaponsOffN', { n: s.weaponsOff.length })}</span>` : ''}</div></div>
     <div class="set-row"><div class="lbl">${t('teams')}</div>
       ${seg('teams', [[0, t('teamsOff')], [2, '2'], [3, '3'], [4, '4']], s.teams, dis)}${teamRows}
       ${s.teamSize > 1 ? `<div class="help">${t('teamScale', { n: s.teamSize, f: E.teamFactor(s.teamSize).toFixed(2).replace(/0$/, '') })}</div>` : ''}
@@ -338,7 +343,7 @@ function renderSettings() {
     <div class="set-row"><div class="lbl">${t('boardCode')}</div>
       <div class="code-row"><input type="text" id="code-in" value="${esc(b.code || '')}" ${dis ? 'disabled' : ''}>
         ${host ? `<button class="btn btn-s" data-act="load-code">${t('loadCode')}</button>` : `<button class="btn btn-s" data-act="copy-code">${t('copy')}</button>`}</div>
-      <div class="help">${t('poolInfo', { n: b.pool ?? '–' })}</div>${warns}</div>
+      <div class="help">${t('poolInfo', { n: b.pool ?? '–' })}</div>${warns}${b.edited || b.rr ? `<div class="warn">${t('boardEdited')}</div>` : ''}</div>
     ${host ? `<div class="btn-row"><button class="btn" data-act="new-board">${t('newBoard')}</button>
       <button class="btn" data-act="shuffle">${t('shuffle')}</button>
       <button class="btn btn-p" data-act="new-game">${t('newGame')}</button></div>` : ''}
@@ -475,6 +480,7 @@ function renderDetail() {
       <button class="btn ${checkedRaw ? '' : 'btn-p'}" data-act="toggle" ${c.free ? 'disabled' : ''}>${checkedRaw ? t('uncheck') : t('check')}</button>
       <button class="btn" data-act="mark">${pv.m[pk(i)] ? t('unmark') : t('markWorking')}</button></div>
     ${c.free ? '' : rerollButtons(i)}
+    ${isHost() ? `<div class="btn-row" style="margin-top:6px"><button class="btn btn-s" data-act="ed-open">${t('editCell')}</button></div>` : ''}
     ${who ? `<div class="who"><b>${s.mode === 'lockout' ? t('lockedBy') : t('checkedBy')}</b>${who}</div>` : ''}`);
   wrap.classList.remove('hidden');
   $('#d-notes-l').textContent = t('notes');
@@ -483,6 +489,56 @@ function renderDetail() {
   if (S.noteSel !== key) { ta.value = pv.n[key] || ''; S.noteSel = key; }
 }
 
+// ---------- Host: einzelnes Feld bearbeiten ----------
+function numKeys(c) { return ['n', 'm', 'tn'].filter(k => c && c.v && typeof c.v[k] === 'number'); }
+function renderEditor() {
+  const box = $('#d-edit'); if (!box) return;
+  if (!S.edit || S.edit.i !== S.sel || !isHost()) { if (box.innerHTML) { box.innerHTML = ''; delete box.dataset.rev; } if (S.edit && S.edit.i !== S.sel) S.edit = null; return; }
+  if (box.dataset.rev === String(S.edit.rev)) return;
+  const d = S.edit.draft, task = d.id && E.TASK_BY_ID[d.id];
+  const sv = settings();
+  const opts = TASKS.map(x => ({ id: x.id, txt: E.cellText({ id: x.id, v: E.taskValues(x, sv, () => 0) }, S.lang) }))
+    .sort((a, b) => a.txt.localeCompare(b.txt, S.lang));
+  const nameOf = { n: t('edNum'), m: t('edNum2'), tn: t('edTwistNum') };
+  box.innerHTML = `<div class="edit-box"><h3 style="margin-bottom:8px">${t('editCell')}</h3>
+    <div class="set-row"><div class="lbl">${t('edTask')}</div>
+      <select id="ed-task" style="width:100%"><option value="__custom" ${d.c != null ? 'selected' : ''}>${t('edCustom')}</option>
+      ${opts.map(o => `<option value="${o.id}" ${o.id === d.id ? 'selected' : ''}>${esc(o.txt.length > 70 ? o.txt.slice(0, 68) + '…' : o.txt)}</option>`).join('')}</select></div>
+    ${d.c != null ? `<div class="set-row"><div class="lbl">${t('edText')}</div><input type="text" id="ed-text" maxlength="120" value="${esc(d.c)}" style="width:100%"></div>` : ''}
+    ${task ? `<div class="set-row"><div class="lbl">Map</div><select id="ed-map" style="width:100%"><option value="">${t('edNoMap')}</option>
+      ${MAPS.map(m => `<option value="${m.id}" ${d.v && d.v.mp === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>` : ''}
+    ${numKeys(d).map(k => `<div class="set-row"><div class="lbl">${nameOf[k]}</div><input type="number" min="1" max="9999" data-ed-num="${k}" value="${d.v[k]}" style="width:120px"></div>`).join('')}
+    ${task && task.weapon ? `<div class="set-row"><div class="lbl">${t('edWeapon')}</div><select id="ed-weapon" style="width:100%">
+      <option value="*" ${d.v.w === '*' ? 'selected' : ''}>${t('edAnyWeapon')}</option>
+      ${(WEAPONS[task.weapon] || []).map(w => `<option ${w === d.v.w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select></div>` : ''}
+    ${task && task.outfit ? `<div class="set-row"><div class="lbl">${t('outfits')}</div><input type="text" id="ed-outfit" value="${esc(d.v.o || '')}" style="width:100%"></div>` : ''}
+    <div class="help" style="margin-bottom:8px">${t('edPreview')}: <b>${esc(E.cellText(d, S.lang))}</b></div>
+    <div class="btn-row"><button class="btn btn-p btn-s" data-act="ed-save">${t('edSave')}</button><button class="btn btn-s" data-act="ed-cancel">${t('edCancel')}</button></div></div>`;
+  box.dataset.rev = String(S.edit.rev);
+}
+function edBump() { S.edit.rev++; renderEditor(); }
+async function edSave() {
+  const i = S.edit.i, d = S.edit.draft, old = S.room.board.cells[i];
+  if (d.c != null && !d.c.trim()) { toast(t('edText')); return; }
+  if (d.c != null) d.c = d.c.trim();
+  const changedTask = (old.id || 'c:' + old.c) !== (d.id || 'c:' + d.c);
+  const up = { [`board/cells/${i}`]: d, 'board/edited': true };
+  if (changedTask) up[`checks/${i}`] = null;
+  try { await FB.update(rref(), up); S.edit = null; renderEditor(); toast(t('edSaved')); } catch (e) { toast('Error: ' + e.message); }
+}
+// ---------- Waffen ausschließen (Modal) ----------
+const CAT_ORDER = ['pistol', 'smg', 'shotgun', 'ar', 'carbine', 'dmr', 'sniper', 'mg'];
+function renderWeaponsModal() {
+  const root = $('#wmodal-root'); if (!root) return;
+  if (!S.wmodal) { root.innerHTML = ''; return; }
+  const sv = settings(), host = isHost(), off = new Set(S.wDraft || sv.weaponsOff);
+  root.innerHTML = `<div class="modal" data-act="wmodal-bg"><div class="modal-in" role="dialog" aria-modal="true">
+    <div class="modal-h"><h2>${t('weaponsEdit')}</h2><span class="small muted" style="flex:1">${t('weaponsHelp')}</span>
+    ${host ? `<button class="btn btn-p" data-act="w-save">${t('edSave')}</button>` : ''}<button class="btn" data-act="w-close">${t('close')}</button></div>
+    <div class="modal-b">${CAT_ORDER.map(cat => `<div class="set-row"><div class="lbl"><i class="ic ic-${cat}" style="--ics:22px"></i> ${t('wcat_' + cat)}
+      ${host ? `<button class="btn btn-s" data-act="w-all" data-cat="${cat}">${t('all')}</button><button class="btn btn-s" data-act="w-none" data-cat="${cat}">${t('none')}</button>` : ''}</div>
+      <div class="chips">${(WEAPONS[cat] || []).map(w => `<button class="chip ${off.has(w) ? '' : 'on'}" data-wpn="${esc(w)}" ${host ? '' : 'disabled'}>${esc(w)}</button>`).join('')}</div></div>`).join('')}</div></div></div>`;
+}
 function renderScore() {
   const res = S.res, s = settings(), N = (S.room.board?.size || s.size) ** 2;
   const ents = res.entities.slice().sort((a, b) => b.count - a.count);
@@ -627,6 +683,8 @@ document.addEventListener('click', async e => {
     if (String(settings()[k]) !== String(v)) saveSettings({ [k]: v });
     return;
   }
+  const wb = e.target.closest('[data-wpn]');
+  if (wb && !wb.disabled) { const w = wb.dataset.wpn; S.wDraft = S.wDraft.includes(w) ? S.wDraft.filter(x => x !== w) : S.wDraft.concat(w); return renderWeaponsModal(); }
   const mapb = e.target.closest('[data-map]');
   if (mapb && !mapb.disabled) {
     const s = settings(); const id = mapb.dataset.map;
@@ -658,11 +716,21 @@ document.addEventListener('click', async e => {
     case 'copy-code': return copy(S.room.board?.code || '');
     case 'copy-obs': return copy(obsUrl(a.dataset.view));
     case 'tasks': S.modal = true; return renderTaskModal();
-    case 'modal-bg': case 'modal-close': S.modal = false; return renderTaskModal();
+    case 'modal-bg': if (e.target !== a) return; S.modal = false; return renderTaskModal();
+    case 'modal-close': S.modal = false; return renderTaskModal();
     case 'hc-info': e.stopPropagation(); return tipPop(a, t('hcInfo'));
     case 'maps-all': return saveSettings({ maps: MAPS.map(m => m.id) });
     case 'toggle': return S.sel != null && toggleCheck(S.sel);
     case 'mark': return S.sel != null && toggleMark(S.sel);
+    case 'ed-open': if (S.sel == null) return; S.edit = { i: S.sel, draft: JSON.parse(JSON.stringify(S.room.board.cells[S.sel])), rev: 1 }; return renderEditor();
+    case 'ed-cancel': S.edit = null; return renderEditor();
+    case 'ed-save': return S.edit && edSave();
+    case 'weapons': S.wmodal = true; S.wDraft = settings().weaponsOff.slice(); return renderWeaponsModal();
+    case 'wmodal-bg': if (e.target !== a) return; S.wmodal = false; return renderWeaponsModal();
+    case 'w-close': S.wmodal = false; return renderWeaponsModal();
+    case 'w-all': S.wDraft = S.wDraft.filter(w => !(WEAPONS[a.dataset.cat] || []).includes(w)); return renderWeaponsModal();
+    case 'w-none': S.wDraft = [...new Set(S.wDraft.concat(WEAPONS[a.dataset.cat] || []))]; return renderWeaponsModal();
+    case 'w-save': S.wmodal = false; renderWeaponsModal(); return saveSettings({ weaponsOff: S.wDraft.slice() });
     case 'rr-vote': return S.sel != null && rrToggle(S.sel);
     case 'rr-force': return S.sel != null && confirm(t('rerollConfirm')) && rrDo(S.sel);
     case 't-start': case 't-pause': case 't-reset': return isHost() && timerAction(act);
@@ -719,6 +787,24 @@ document.addEventListener('contextmenu', e => {
 document.addEventListener('change', async e => {
   const el = e.target;
   if (el.dataset.setBool) return saveSettings({ [el.dataset.setBool]: el.checked });
+  if (S.edit && el.closest && el.closest('#d-edit')) {
+    const d = S.edit.draft;
+    if (el.id === 'ed-task') {
+      S.edit.draft = el.value === '__custom' ? { c: d.c || '' } : E.buildCell(settings(), S.room.board, S.edit.i, el.value, d.v && d.v.mp);
+      return edBump();
+    }
+    if (el.id === 'ed-map') {
+      const nd = E.buildCell(settings(), S.room.board, S.edit.i, d.id, el.value || undefined);
+      if (!el.value && nd.v) delete nd.v.mp;
+      if (nd.v && d.v && d.v.w && E.TASK_BY_ID[d.id].weapon) nd.v.w = d.v.w;
+      S.edit.draft = nd; return edBump();
+    }
+    if (el.dataset.edNum) { const v = Math.max(1, Math.round(+el.value || 1)); d.v[el.dataset.edNum] = v; return edBump(); }
+    if (el.id === 'ed-weapon') { d.v.w = el.value; return edBump(); }
+    if (el.id === 'ed-outfit') { d.v.o = el.value.trim(); return edBump(); }
+    if (el.id === 'ed-text') { d.c = el.value; return edBump(); }
+    return;
+  }
   if (el.id === 'amount') { const v = +el.value; if (v !== settings().amount) saveSettings({ amount: v }); return; }
   if (el.id === 'dur-custom') { const v = Math.round(+el.value); if (v >= 5 && v <= 720) saveSettings({ duration: v }); return; }
   if (el.id === 'outfit-list') { const list = el.value.split('\n').map(x => x.trim()).filter(Boolean); if (list.length) saveSettings({ outfitList: list }); return; }

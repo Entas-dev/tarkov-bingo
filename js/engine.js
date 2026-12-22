@@ -1,5 +1,5 @@
 // Tarkov Bingo – reine Logik (kein DOM, kein Firebase) → in Node testbar
-import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS } from './tasks.js?v=83e7dcab';
+import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS } from './tasks.js?v=23cea166';
 
 export const LEVELS = ['n', 'g', 'e'];
 export const TASK_BY_ID = Object.fromEntries(TASKS.map(t => [t.id, t]));
@@ -232,6 +232,47 @@ export function iconFor(cell, twist = false) {
   const t = TASK_BY_ID[cell.id];
   if (!t) return null;
   return ICON_BY_ID[t.id] || ICON_BY_CAT[t.cat] || 'special';
+}
+
+// ---------- Kurzform fürs OBS-Overlay: Symbol + Zahl + Kurztext + Map ----------
+const SHORT = {
+  hipfire: 'Hipfire PMC', alpha: 'Alpha armband', jumpshot: 'Jump shot', pmc_total: 'PMCs total', kills_total: 'Scavs total',
+  melee_pmc: 'Melee PMC', melee_raid: 'Melee / raid', grenade_kill: 'Grenade kill', gunsmith: 'Gunsmith PMC', toz: 'TOZ / double barrel',
+  flashlights: '4 flashlights PMC', ubgl: 'UBGL PMC', rounds1000: '1000 rds RPD/PKP', ags: 'AGS kill', participant: 'Lobby player',
+  outfit: 'Outfit · {o}', sbih: 'Old SBIH', pistol: 'Pistol PMC', shotgun: 'Shotgun PMC', longshot: '150 m+ PMC', naked_kill: 'No armor PMC',
+  fir_weapon: 'FIR weapon PMC', cheap_weapon: '<50k weapon PMC', headshots3: 'PMC HS / raid', early_kill: 'PMC first {m} min',
+  scav_kills_pmc: 'PMC as Scav', night_kill: 'Night PMC', one_mag: '2 PMCs 1 mag', scav_raid: 'Scavs / raid', scav_heads: 'Scav HS',
+  bolt_action: 'Bolt-action PMC', spray: 'Spray 30+ rds', fracture_kill: 'Fracture PMC', knife_finish: 'Knife finish',
+  any_boss: 'Any boss', guards: 'Boss guards', goon_partisan: 'Goon / Partisan', rogues: 'Rogues', raiders: 'Raiders', cultist: 'Cultist',
+  killa_tagilla: 'Killa / Tagilla', sanitar: 'Sanitar', reshala: 'Reshala', glukhar: 'Glukhar', shturman: 'Shturman',
+  kaban_kollontay: 'Kaban / Kollontay', ks23_flash: 'KS-23 flash boss', boss5_event: '5+ bosses / raid',
+  ledx: 'LEDX', keycard: 'Keycard', bitcoin: 'Bitcoin', gpu: 'GPU', roler: 'Roler / Tetriz', collector: 'Collector / raid',
+  marked_room: 'Marked room', value500: '500k+ item', pmc_gear: 'PMC gun + bag', ms2000: 'MS2000', craft_6b47: 'Craft 6B47',
+  coop_extract: 'Co-op extract', car_extract: 'Car extract', flare2: '2 flare extracts', transit: 'Transit', cond_extract: 'Cond. extract',
+  survive3: '3 survives in a row', late_extract: 'Extract last 5 min', factory_night: 'Night Factory', labs_survive: 'Survive Labs',
+  get_kill_4maps: 'PMC on 4 maps', blacked: 'Blacked limbs', chicken_nugget: 'Chicken Nugget', pistol_raid: 'Pistol-only raid',
+  armorless_raid: 'No-armor raid', moonshine: 'Moonshine', fall_death: 'Fall death', grenade_death: 'Grenade death',
+  die_600h: 'Die to <600h', armpit_death: 'Armpit death', laby_extract: 'Labyrinth extract', laby_kills: 'Labyrinth kills',
+};
+const SHORT_TWIST = { killa: 'Scavs · Maska', tagilla: 'Scavs · Tagilla mask', sanitar: 'Scavs · 2+ stims', reshala: 'Scavs · gold TT + glasses',
+  glukhar: 'Scavs · M1A', shturman: 'Scavs · SVD', goons: 'Scavs · Birdeye bag + MCX', partisan: 'Scavs · UBGL', kaban: 'Scavs · PKM/PKP',
+  kollontay: 'Scavs · riot + RPD', cultist: 'Knife → marked room', blackdiv: 'Scavs · all black' };
+const MAP_SHORT = { gz: 'Ground Zero', factory: 'Factory', customs: 'Customs', woods: 'Woods', shoreline: 'Shoreline', interchange: 'Interchange',
+  reserve: 'Reserve', lighthouse: 'Lighthouse', streets: 'Streets', labs: 'Labs' };
+export function compactCell(cell, twist = false, half = false) {
+  if (!cell || cell.free) return { icon: null, num: '', label: '', map: '' };
+  if (cell.c) return { icon: 'special', num: '', label: cell.c, map: '' };
+  const icon = iconFor(cell, twist);
+  const v = cell.v || {};
+  if (twist && v.tw) return { icon, num: v.tw === 'cultist' ? '' : String(v.tn ?? ''), label: SHORT_TWIST[v.tw] || v.tw, map: '' };
+  const t = TASK_BY_ID[cell.id];
+  if (!t) return { icon, num: '', label: '?', map: '' };
+  let n = v.n;
+  if (half && isHalvable(cell)) n = halfValue(n);
+  const num = t.weapon ? `${n} / ${v.m}` : (typeof n === 'number' && !(n === 1 && !t.v?.n?.g && !t.rate) ? String(n) : '');
+  const label = (SHORT[t.id] || t.id).replace('{o}', v.o || '').replace('{m}', v.m ?? '') + (t.weapon ? ` · ${v.w}` : '');
+  const mp = v.mp || (t.maps && t.maps.length === 1 ? t.maps[0] : '');
+  return { icon, num, label: t.weapon ? `PMC / Scav · ${v.w}` : label, map: mp ? (MAP_SHORT[mp] || mp) : '' };
 }
 
 // ---------- Boss-Änderung ----------

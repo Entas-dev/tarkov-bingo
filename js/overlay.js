@@ -1,11 +1,12 @@
 // OBS-Overlay: nur lesen. URL-Parameter: room, view=board|compact, lang=de|en|fr
-import * as FB from './fb.js?v=83e7dcab';
-import * as E from './engine.js?v=83e7dcab';
-import { makeT } from './i18n.js?v=83e7dcab';
+import * as FB from './fb.js?v=23cea166';
+import * as E from './engine.js?v=23cea166';
+import { makeT } from './i18n.js?v=23cea166';
 
 const P = new URLSearchParams(location.search);
 const code = (P.get('room') || '').toUpperCase();
 const view = P.get('view') === 'compact' ? 'compact' : 'board';
+const full = P.get('text') === 'full';
 const lang = ['de', 'en', 'fr'].includes(P.get('lang')) ? P.get('lang') : 'de';
 const t = makeT(lang);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -62,6 +63,13 @@ function render() {
       }
       const tw = twOn && c.v && c.v.tw;
       const half = halfOn && E.isHalvable(c) && hs.length < ents.length && !(s.mode === 'lockout' && hs.length);
+      if (!full) {
+        const k = E.compactCell(c, tw, half);
+        return `<div class="cell cc ${c.free ? 'free' : ''} ${tw ? 'twist' : ''} ${half ? 'halved' : ''}">${fill}
+          ${k.icon ? `<i class="ic ic-${k.icon}" aria-hidden="true"></i>` : ''}
+          ${k.num ? `<span class="cc-num">${esc(k.num)}</span>` : ''}<span class="cc-lbl">${esc(k.label)}</span>
+          ${k.map ? `<span class="cc-map">${esc(k.map)}</span>` : ''}</div>`;
+      }
       return `<div class="cell ${c.free ? 'free' : ''} ${tw ? 'twist' : ''} ${half ? 'halved' : ''}">${fill}${(() => { const ic = E.iconFor(c, tw); return ic ? `<i class="ic ic-${ic}" aria-hidden="true"></i>` : ''; })()}<span class="tx">${esc(E.cellText(c, lang, tw, half))}</span>${half ? `<span class="half-note">${esc(t('halvedNote', { n: c.v.n }))}</span>` : ''}${tw ? `<span class="orig">${esc(E.cellText(c, lang))}</span>` : ''}</div>`;
     }).join('') : '';
     html = `${win ? `<div class="ov-win">${esc(win)}</div>` : ''}

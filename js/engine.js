@@ -1,5 +1,5 @@
 // Tarkov Bingo – reine Logik (kein DOM, kein Firebase) → in Node testbar
-import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS } from './tasks.js?v=4d7c72b6';
+import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS } from './tasks.js?v=13a7309d';
 
 export const LEVELS = ['n', 'g', 'e'];
 export const TASK_BY_ID = Object.fromEntries(TASKS.map(t => [t.id, t]));
@@ -210,6 +210,28 @@ export function decodeCode(code) {
     },
     seed: m[6], layout: m[7] || '',
   };
+}
+
+// ---------- Icons ----------
+// Kategorie-Icons (Kills, Items, Extracts, Spezial) und Waffen-/Nahkampf-/Granaten-Icons für bestimmte Aufgaben
+export const ICONS = ['kill', 'item', 'extract', 'special', 'pistol', 'smg', 'shotgun', 'dmr', 'ar', 'carbine', 'sniper', 'mg', 'melee', 'grenade'];
+const ICON_BY_ID = {
+  pistol: 'pistol', pistol_raid: 'pistol', weapon_pistol: 'pistol',
+  shotgun: 'shotgun', toz: 'shotgun', weapon_shotgun: 'shotgun',
+  bolt_action: 'sniper', sbih: 'sniper', weapon_sniper: 'sniper',
+  weapon_ar: 'ar', weapon_carbine: 'carbine', weapon_smg: 'smg', weapon_dmr: 'dmr', weapon_mg: 'mg', rounds1000: 'mg',
+  melee_pmc: 'melee', melee_raid: 'melee', knife_finish: 'melee',
+  grenade_kill: 'grenade', grenade_death: 'grenade',
+  get_kill_4maps: 'kill',
+};
+const ICON_BY_CAT = { kill: 'kill', boss: 'kill', weapon: 'kill', loot: 'item', extract: 'extract', fun: 'special', laby: 'special' };
+export function iconFor(cell, twist = false) {
+  if (!cell || cell.free) return null;
+  if (cell.c) return 'special';
+  if (twist && cell.v && cell.v.tw) return cell.v.tw === 'cultist' ? 'special' : 'kill';
+  const t = TASK_BY_ID[cell.id];
+  if (!t) return null;
+  return ICON_BY_ID[t.id] || ICON_BY_CAT[t.cat] || 'special';
 }
 
 // ---------- Boss-Änderung ----------

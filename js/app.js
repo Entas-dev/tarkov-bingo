@@ -1,8 +1,8 @@
 // Tarkov Bingo – Haupt-App (Lobby, Board, Einstellungen, Timer)
-import * as FB from './fb.js?v=4d7c72b6';
-import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=4d7c72b6';
-import * as E from './engine.js?v=4d7c72b6';
-import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=4d7c72b6';
+import * as FB from './fb.js?v=13a7309d';
+import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=13a7309d';
+import * as E from './engine.js?v=13a7309d';
+import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=13a7309d';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13,6 +13,7 @@ const LS = {
 const BOARD_KEYS = ['teamSize', 'size', 'skill', 'maps', 'laby', 'hardcore', 'events', 'outfits', 'outfitList', 'duration', 'custom', 'customTasks'];
 const DURATIONS = [15, 30, 60, 120, 180, 240];
 const FS = { 3: '17px', 4: '15px', 5: '14px', 6: '12.5px', 7: '11.5px' };
+const ICS = { 3: '30px', 4: '26px', 5: '22px', 6: '18px', 7: '15px' };
 
 const S = {
   lang: detectLang(), t: null, uid: null, code: null, room: null, sel: null, unsub: null,
@@ -342,6 +343,7 @@ function cellDoneForMe(i) {
   if (mode === 'lockout' || mode === 'coop') return holders.length > 0;
   return holders.includes(E.entityOf(S.room, S.uid));
 }
+function iconHtml(name, extra = '') { return name ? `<i class="ic ic-${name} ${extra}" aria-hidden="true"></i>` : ''; }
 function cellFill(holders, entsById) {
   if (!holders.length) return '';
   const cols = holders.map(h => colorHex(entsById[h]?.color));
@@ -359,7 +361,7 @@ function renderBoard() {
   const myColor = colorHex(me.color);
   const twOn = E.twistState(S.room, FB.serverNow()).active;
   const halfOn = E.halveState(S.room, FB.serverNow()).active;
-  const html = `<div class="board" style="grid-template-columns:repeat(${b.size},1fr);--fs:${FS[b.size]};max-width:min(100%, calc(100vh - 150px));margin:0 auto">
+  const html = `<div class="board" style="grid-template-columns:repeat(${b.size},1fr);--fs:${FS[b.size]};--ics:${ICS[b.size]};max-width:min(100%, calc(100vh - 150px));margin:0 auto">
     ${b.cells.map((c, i) => {
       const holders = res.cells[i]?.holders || [];
       const mine = !!(S.room.checks && S.room.checks[i] && S.room.checks[i][S.uid]);
@@ -369,7 +371,7 @@ function renderBoard() {
       const txt = E.cellText(c, S.lang, tw, half);
       return `<div class="${cls}" data-cell="${i}" style="--mc:${myColor}" title="${esc(txt)}">
         ${holders.length ? `<span class="fill" style="${cellFill(holders, entsById)}"></span>` : ''}
-        <span class="tx">${esc(txt)}</span>${tw ? `<span class="orig">${t('insteadOf')}: ${esc(E.cellText(c, S.lang))}</span>` : ''}${half ? `<span class="half-note">${t('halvedNote', { n: c.v.n })}</span>` : ''}${pv.n[i] ? `<span class="note">✎ ${esc(pv.n[i])}</span>` : ''}</div>`;
+        ${iconHtml(E.iconFor(c, tw))}<span class="tx">${esc(txt)}</span>${tw ? `<span class="orig">${t('insteadOf')}: ${esc(E.cellText(c, S.lang))}</span>` : ''}${half ? `<span class="half-note">${t('halvedNote', { n: c.v.n })}</span>` : ''}${pv.n[i] ? `<span class="note">✎ ${esc(pv.n[i])}</span>` : ''}</div>`;
     }).join('')}</div>`;
   setHTML(wrap, html);
 }
@@ -421,7 +423,7 @@ function renderDetail() {
   const hd = !twd && E.halveState(S.room, FB.serverNow()).active && E.isHalvable(c) && !cellDoneForMe(i);
   setHTML($('#d-top'), `${twd ? `<div class="badge" style="border-color:var(--bad);color:var(--bad);margin-bottom:6px;display:inline-block">${t('twistActive')}</div>` : ''}
     ${hd ? `<div class="badge" style="margin-bottom:6px;display:inline-block">${t('halvedNote', { n: c.v.n })}</div>` : ''}
-    <div class="dt">${esc(E.cellText(c, S.lang, twd, hd))}</div>${twd ? `<div class="small muted" style="text-decoration:line-through;margin:-4px 0 6px">${esc(E.cellText(c, S.lang))}</div>` : ''}
+    <div class="dt" style="display:flex;gap:10px;align-items:flex-start">${iconHtml(E.iconFor(c, twd), 'ic-dt')}<span>${esc(E.cellText(c, S.lang, twd, hd))}</span></div>${twd ? `<div class="small muted" style="text-decoration:line-through;margin:-4px 0 6px">${esc(E.cellText(c, S.lang))}</div>` : ''}
     ${task ? `<div class="small muted">${esc(mapsTxt)} · <span class="lvl-tag">${t('skill_' + (task.lvl || 'n'))}</span></div>` : ''}
     <div class="btn-row" style="margin-top:10px">
       <button class="btn ${checkedRaw ? '' : 'btn-p'}" data-act="toggle" ${c.free ? 'disabled' : ''}>${checkedRaw ? t('uncheck') : t('check')}</button>
@@ -489,7 +491,7 @@ function renderTaskModal() {
     if (task.raidKills) vals += ' · ×0.75*';
     const on = E.isEligible(task, s);
     const maps = task.maps ? task.maps.map(m => MAPS.find(x => x.id === m)?.name).join(', ') : t('anyMap');
-    return { on, txt, html: `<tr class="${on ? '' : 'off'}"><td>${esc(txt)}${task.event ? ' <span class="badge">Event</span>' : ''}${task.flea ? ' <span class="badge">Flea</span>' : ''}${task.laby ? ' <span class="badge">Labyrinth</span>' : ''}</td>
+    return { on, txt, html: `<tr class="${on ? '' : 'off'}"><td>${iconHtml(E.iconFor({ id: task.id }), 'ic-tl')}${esc(txt)}${task.event ? ' <span class="badge">Event</span>' : ''}${task.flea ? ' <span class="badge">Flea</span>' : ''}${task.laby ? ' <span class="badge">Labyrinth</span>' : ''}</td>
       <td class="small">${esc(maps)}</td><td><span class="lvl-tag">${t('skill_' + task.lvl)}</span></td><td class="small muted">${esc(vals)}${task.total ? ' ⏱' : ''}</td></tr>` };
   }).filter(r => !f || r.txt.toLowerCase().includes(f));
   const custom = s.customTasks || [];

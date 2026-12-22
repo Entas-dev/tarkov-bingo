@@ -1,7 +1,7 @@
 // OBS-Overlay: nur lesen. URL-Parameter: room, view=board|compact, lang=de|en|fr
-import * as FB from './fb.js?v=4d7c72b6';
-import * as E from './engine.js?v=4d7c72b6';
-import { makeT } from './i18n.js?v=4d7c72b6';
+import * as FB from './fb.js?v=13a7309d';
+import * as E from './engine.js?v=13a7309d';
+import { makeT } from './i18n.js?v=13a7309d';
 
 const P = new URLSearchParams(location.search);
 const code = (P.get('room') || '').toUpperCase();
@@ -11,6 +11,7 @@ const t = makeT(lang);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hex = c => E.COLORS[c] || c || '#888';
 const FS = { 3: '17px', 4: '15px', 5: '14px', 6: '12.5px', 7: '11.5px' };
+const ICS = { 3: '30px', 4: '26px', 5: '22px', 6: '18px', 7: '15px' };
 const root = document.getElementById('ov');
 let room = null, lastKey = '';
 
@@ -61,12 +62,12 @@ function render() {
       }
       const tw = twOn && c.v && c.v.tw;
       const half = halfOn && E.isHalvable(c) && hs.length < ents.length && !(s.mode === 'lockout' && hs.length);
-      return `<div class="cell ${c.free ? 'free' : ''} ${tw ? 'twist' : ''} ${half ? 'halved' : ''}">${fill}<span class="tx">${esc(E.cellText(c, lang, tw, half))}</span>${half ? `<span class="half-note">${esc(t('halvedNote', { n: c.v.n }))}</span>` : ''}${tw ? `<span class="orig">${esc(E.cellText(c, lang))}</span>` : ''}</div>`;
+      return `<div class="cell ${c.free ? 'free' : ''} ${tw ? 'twist' : ''} ${half ? 'halved' : ''}">${fill}${(() => { const ic = E.iconFor(c, tw); return ic ? `<i class="ic ic-${ic}" aria-hidden="true"></i>` : ''; })()}<span class="tx">${esc(E.cellText(c, lang, tw, half))}</span>${half ? `<span class="half-note">${esc(t('halvedNote', { n: c.v.n }))}</span>` : ''}${tw ? `<span class="orig">${esc(E.cellText(c, lang))}</span>` : ''}</div>`;
     }).join('') : '';
     html = `${win ? `<div class="ov-win">${esc(win)}</div>` : ''}
       <div class="ov-head"><span class="timer" id="tt"></span><span class="mode-tag">${esc(mode)}</span>
       <div class="ov-score">${score.map(e => `<span><i class="dot" style="width:13px;height:13px;background:${hex(e.color)}"></i>${esc(name(e))} ${e.count}</span>`).join('')}</div></div>
-      ${b ? `<div class="board" style="grid-template-columns:repeat(${b.size},1fr);--fs:${FS[b.size]}">${cells}</div>` : ''}`;
+      ${b ? `<div class="board" style="grid-template-columns:repeat(${b.size},1fr);--fs:${FS[b.size]};--ics:${ICS[b.size]}">${cells}</div>` : ''}`;
   }
   const key = html + lang;
   if (key !== lastKey) { root.innerHTML = html; lastKey = key; }

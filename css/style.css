@@ -193,3 +193,19 @@ body.overlay { background: transparent !important; background-image: none !impor
 /* Halbierte Raid-Kill-Ziele */
 .cell.halved { border-color: var(--warn); box-shadow: inset 0 0 0 2px var(--warn); }
 .cell .half-note { position: relative; z-index: 2; margin-top: 4px; font-size: .78em; color: var(--warn); font-weight: 600; }
+
+/* Aufgaben-Icons (Masken: Farbe kommt von der Textfarbe) */
+.ic { display: inline-block; flex: none; width: var(--ics, 22px); height: var(--ics, 22px); background-color: currentColor; opacity: .8;
+  -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.cell .ic { display: block; position: relative; z-index: 2; margin: 0 auto 4px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+.cell.has .ic { opacity: .95; }
+.ic-dt { --ics: 26px; margin-top: 1px; }
+.ic-tl { --ics: 16px; vertical-align: -3px; margin-right: 7px; }
+.ic-kill { --m: url(../icons/kill.png); } .ic-item { --m: url(../icons/item.png); } .ic-extract { --m: url(../icons/extract.png); }
+.ic-special { --m: url(../icons/special.png); } .ic-pistol { --m: url(../icons/pistol.png); } .ic-smg { --m: url(../icons/smg.png); }
+.ic-shotgun { --m: url(../icons/shotgun.png); } .ic-dmr { --m: url(../icons/dmr.png); } .ic-ar { --m: url(../icons/ar.png); }
+.ic-carbine { --m: url(../icons/carbine.png); } .ic-sniper { --m: url(../icons/sniper.png); } .ic-mg { --m: url(../icons/mg.png); }
+.ic-melee { --m: url(../icons/melee.png); } .ic-grenade { --m: url(../icons/grenade.png); }
+.board { --ics: 22px; }
+.ic-pistol, .ic-smg, .ic-shotgun, .ic-dmr, .ic-ar, .ic-carbine, .ic-sniper, .ic-mg, .ic-melee { width: calc(var(--ics, 22px) * 1.45); height: calc(var(--ics, 22px) * 1.45); }
+.cell .ic-pistol, .cell .ic-smg, .cell .ic-shotgun, .cell .ic-dmr, .cell .ic-ar, .cell .ic-carbine, .cell .ic-sniper, .cell .ic-mg, .cell .ic-melee { margin-bottom: 0; margin-top: calc(var(--ics, 22px) * -0.2); }

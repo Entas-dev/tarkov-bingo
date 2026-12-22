@@ -203,8 +203,8 @@ body.overlay { background: transparent !important; background-image: none !impor
 .ic-tl { --ics: 16px; vertical-align: -3px; margin-right: 7px; }
 .ic-kill { --m: url(../icons/kill.svg); } .ic-item { --m: url(../icons/item.svg); } .ic-extract { --m: url(../icons/extract.svg); }
 .ic-special { --m: url(../icons/special.svg); } .ic-pistol { --m: url(../icons/pistol.svg); } .ic-smg { --m: url(../icons/smg.svg); }
-.ic-shotgun { --m: url(../icons/shotgun.svg); } .ic-dmr { --m: url(../icons/dmr.png); } .ic-ar { --m: url(../icons/ar.png); }
-.ic-carbine { --m: url(../icons/carbine.png); } .ic-sniper { --m: url(../icons/sniper.png); } .ic-mg { --m: url(../icons/mg.png); }
+.ic-shotgun { --m: url(../icons/shotgun.svg); } .ic-dmr { --m: url(../icons/dmr.svg); } .ic-ar { --m: url(../icons/ar.svg); }
+.ic-carbine { --m: url(../icons/carbine.svg); } .ic-sniper { --m: url(../icons/sniper.svg); } .ic-mg { --m: url(../icons/mg.svg); }
 .ic-melee { --m: url(../icons/melee.svg); } .ic-grenade { --m: url(../icons/grenade.svg); }
 .board { --ics: 22px; }
 .ic-pistol, .ic-smg, .ic-shotgun, .ic-dmr, .ic-ar, .ic-carbine, .ic-sniper, .ic-mg, .ic-melee { width: calc(var(--ics, 22px) * 1.45); height: calc(var(--ics, 22px) * 1.45); }

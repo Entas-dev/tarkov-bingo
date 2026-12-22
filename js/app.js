@@ -1,8 +1,8 @@
 // Tarkov Bingo – Haupt-App (Lobby, Board, Einstellungen, Timer)
-import * as FB from './fb.js?v=74ac9ce6';
-import { TASKS, MAPS, OUTFITS_ALL, WEAPONS } from './tasks.js?v=74ac9ce6';
-import * as E from './engine.js?v=74ac9ce6';
-import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=74ac9ce6';
+import * as FB from './fb.js?v=6912199a';
+import { TASKS, MAPS, OUTFITS_ALL, WEAPONS } from './tasks.js?v=6912199a';
+import * as E from './engine.js?v=6912199a';
+import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=6912199a';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

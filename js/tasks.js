@@ -258,10 +258,10 @@ export const TASKS = [
     de: 'Extracte mit {n} geschwärzten [Körperteil|Körperteilen]', en: 'Extract with {n} blacked-out body [part|parts]', fr: 'Extrais avec {n} [partie|parties] du corps [détruite|détruites]' } },
   { id: 'chicken_nugget', cat: 'extract', lvl: 'g', t: {
     de: 'Chicken Nugget: Extracte, während nur noch Kopf und Thorax nicht geschwärzt sind', en: 'Chicken Nugget: extract with only head and thorax not blacked out', fr: 'Chicken Nugget : extrais avec seulement la tête et le thorax non détruits' } },
-  { id: 'pistol_raid', cat: 'extract', lvl: 'g', maps: ALL_BUT_FACTORY, perMap: true, raidKills: true, v: { n: { n: 1, g: 1, e: 2 } }, t: {
-    de: 'Pistol-Only-Raid: Extracte mit {n} [Kill|Kills]', en: 'Pistol-only raid: extract with {n} [kill|kills]', fr: 'Raid au pistolet uniquement : extrais avec {n} [élimination|éliminations]' } },
-  { id: 'armorless_raid', cat: 'extract', lvl: 'g', maps: ALL_BUT_FACTORY, perMap: true, raidKills: true, v: { n: { n: 1, g: 1, e: 2 } }, t: {
-    de: 'Raid ohne Rüstung: Extracte mit {n} [PMC-Kill|PMC-Kills]', en: 'No-armor raid: extract with {n} PMC [kill|kills]', fr: 'Raid sans armure : extrais avec {n} [élimination|éliminations] de PMC' } },
+  { id: 'pistol_raid', cat: 'kill', lvl: 'g', maps: ALL_BUT_FACTORY, perMap: true, raidKills: true, v: { n: { n: 1, g: 1, e: 2 } }, t: {
+    de: 'Pistol-Only-Raid: {n} [Kill|Kills] in einem Raid nur mit Pistole', en: 'Pistol-only raid: get {n} [kill|kills] in one raid using only a pistol', fr: 'Raid au pistolet uniquement : {n} [élimination|éliminations] en un raid avec seulement un pistolet' } },
+  { id: 'armorless_raid', cat: 'kill', lvl: 'g', maps: ALL_BUT_FACTORY, perMap: true, raidKills: true, v: { n: { n: 1, g: 1, e: 2 } }, t: {
+    de: 'Raid ohne Rüstung: {n} [PMC-Kill|PMC-Kills] in einem Raid ohne Rüstung', en: 'No-armor raid: get {n} PMC [kill|kills] in one raid without armor', fr: 'Raid sans armure : {n} [élimination|éliminations] de PMC en un raid sans armure' } },
 
   // ---------------- Fun & Pech-Felder ----------------
   { id: 'moonshine', cat: 'fun', lvl: 'n', t: {

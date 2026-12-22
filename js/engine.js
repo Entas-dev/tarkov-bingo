@@ -1,5 +1,5 @@
 // Tarkov Bingo – reine Logik (kein DOM, kein Firebase) → in Node testbar
-import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS } from './tasks.js?v=c8918351';
+import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS } from './tasks.js?v=822464b0';
 
 export const LEVELS = ['n', 'g', 'e'];
 export const TASK_BY_ID = Object.fromEntries(TASKS.map(t => [t.id, t]));
@@ -138,10 +138,8 @@ export function taskValues(t, s, rand, mapId, opts = {}) {
 // Board erzeugen. Reihenfolge hängt NICHT von der Größe ab → ein größeres Board
 // enthält alle Aufgaben des kleineren (Skalieren behält Aufgaben).
 // Es kommen nur Aufgaben bis zum gewählten Skill-Level vor (niedrigere ja, höhere nie).
-export function generateBoard(settings, seed, layout = '') {
-  const s = normalizeSettings(settings);
-  const N = s.size * s.size;
-  const multi = s.maps.length > 1;
+const byKey = (a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+function buildPool(s, seed) {
   const pool = [];
   for (const t of eligibleTasks(s)) {
     if (t.perMap) {
@@ -150,40 +148,78 @@ export function generateBoard(settings, seed, layout = '') {
     } else pool.push({ kind: 'task', t, key: t.id });
   }
   if (s.custom) s.customTasks.forEach(c => c && c.text && pool.push({ kind: 'custom', c, key: 'custom:' + c.text }));
-  const byKey = (a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
-  pool.sort(byKey);
+  return pool.sort(byKey);
+}
+function extraMapEntries(pool, s) {
+  const extra = [];
+  for (const p of pool) if (p.kind === 'task' && p.t.perMap)
+    for (const m of candMaps(p.t, s)) if (m !== p.map) extra.push({ kind: 'task', t: p.t, map: m, key: p.t.id + '@' + m });
+  return extra.sort(byKey);
+}
+function makeCell(p, s, vseed, cut) {
+  if (p.kind === 'custom') return { c: p.c.text };
+  const multi = s.maps.length > 1;
+  const hasN = !!(p.t.rate || (p.t.v && p.t.v.n));
+  const boost = hasN && rng(vseed + '|boost|' + p.key)() < 0.1;
+  const v = taskValues(p.t, s, rng(vseed + '|v|' + p.t.id), p.map, { boost });
+  if (cut && p.t.raidKills && typeof v.n === 'number') v.n = Math.max(1, Math.round(v.n * 0.75));
+  if (p.t.bosses) {
+    // Boss-Änderung: welcher Boss die Ersatz-Aufgabe am Ende vorgibt
+    const all = p.t.bosses === 'any' ? Object.keys(BOSS_MAPS) : p.t.bosses;
+    const here = all.filter(b => (BOSS_MAPS[b] || []).some(m => s.maps.includes(m)));
+    const cand = here.length ? here : all;
+    v.tw = cand[Math.floor(rng(vseed + '|tw|' + p.key)() * cand.length)];
+    v.tn = roundNice(5 * teamFactor(s.teamSize, 0.9));
+  }
+  if (p.map && (multi || p.t.showMap)) v.mp = p.map;
+  return Object.keys(v).length ? { id: p.t.id, v } : { id: p.t.id };
+}
+// Eindeutige Kennung des Feldinhalts (für Votes und private Notizen)
+export function cellSig(cell) {
+  if (!cell) return '';
+  if (cell.free) return 'free';
+  if (cell.c) return 'c:' + hashStr(cell.c).toString(36);
+  return cell.id + ':' + hashStr(JSON.stringify(cell.v || {})).toString(36);
+}
+// Ein einzelnes Feld neu würfeln: neue Aufgabe, die noch nicht auf dem Board ist
+export function rerollCell(settings, board, index, salt) {
+  const s = normalizeSettings(settings);
+  const multi = s.maps.length > 1;
+  const cells = board.cells || [];
+  const ids = new Set(), idMaps = new Set(), customs = new Set();
+  cells.forEach((c, i) => {
+    if (!c) return;
+    if (c.c) customs.add(c.c);
+    else if (c.id) { ids.add(c.id); if (c.v && c.v.mp) idMaps.add(c.id + '@' + c.v.mp); }
+  });
+  const pool = buildPool(s, board.seed);
+  const all = pool.concat(multi ? extraMapEntries(pool, s) : []);
+  const free = all.filter(p => p.kind === 'custom' ? !customs.has(p.c.text)
+    : (multi && p.t.perMap ? !idMaps.has(p.t.id + '@' + p.map) && !(ids.has(p.t.id) && !cells.some(c => c && c.id === p.t.id && c.v && c.v.mp)) : !ids.has(p.t.id)));
+  if (!free.length) return null;
+  const r = rng(board.seed + '|rr|' + salt);
+  const p = free[Math.floor(r() * free.length)];
+  const others = cells.filter((c, i) => i !== index && c && c.id && TASK_BY_ID[c.id] && TASK_BY_ID[c.id].raidKills).length;
+  const cut = multi && (others + (p.kind === 'task' && p.t.raidKills ? 1 : 0)) >= 2;
+  return makeCell(p, s, board.seed + '|rr|' + salt, cut);
+}
+export function generateBoard(settings, seed, layout = '') {
+  const s = normalizeSettings(settings);
+  const N = s.size * s.size;
+  const multi = s.maps.length > 1;
+  const pool = buildPool(s, seed);
   const orderSeed = [seed, s.skill, s.maps.join(','), s.laby, s.events, s.hardcore, s.duration, s.custom].join('|');
   let order = shuffle(pool, rng(orderSeed));
   const warnings = [];
   if (order.length < N && multi) {
     // Zu wenige Aufgaben → "in einem Raid"-Aufgaben zusätzlich auf anderen Maps
-    const extra = [];
-    for (const p of pool) if (p.kind === 'task' && p.t.perMap)
-      for (const m of candMaps(p.t, s)) if (m !== p.map) extra.push({ kind: 'task', t: p.t, map: m, key: p.t.id + '@' + m });
-    extra.sort(byKey);
-    order = order.concat(shuffle(extra, rng(orderSeed + '|extra')));
+    order = order.concat(shuffle(extraMapEntries(pool, s), rng(orderSeed + '|extra')));
   }
   const picked = order.slice(0, N);
   if (picked.length < N) warnings.push({ key: 'notEnough', n: picked.length, need: N });
   // Mehrere Maps + mehrere "Kills in einem Raid"-Felder → Ziele ×0.75 (sonst zu viel Zeitaufwand)
   const cut = multi && picked.filter(p => p.kind === 'task' && p.t.raidKills).length >= 2;
-  const cells = picked.map(p => {
-    if (p.kind === 'custom') return { c: p.c.text };
-    const hasN = !!(p.t.rate || (p.t.v && p.t.v.n));
-    const boost = hasN && rng(seed + '|boost|' + p.key)() < 0.1;
-    const v = taskValues(p.t, s, rng(seed + '|v|' + p.t.id), p.map, { boost });
-    if (cut && p.t.raidKills && typeof v.n === 'number') v.n = Math.max(1, Math.round(v.n * 0.75));
-    if (p.t.bosses) {
-      // Boss-Änderung: welcher Boss die Ersatz-Aufgabe am Ende vorgibt
-      const all = p.t.bosses === 'any' ? Object.keys(BOSS_MAPS) : p.t.bosses;
-      const here = all.filter(b => (BOSS_MAPS[b] || []).some(m => s.maps.includes(m)));
-      const cand = here.length ? here : all;
-      v.tw = cand[Math.floor(rng(seed + '|tw|' + p.key)() * cand.length)];
-      v.tn = roundNice(5 * teamFactor(s.teamSize, 0.9));
-    }
-    if (p.map && (multi || p.t.showMap)) v.mp = p.map;
-    return Object.keys(v).length ? { id: p.t.id, v } : { id: p.t.id };
-  });
+  const cells = picked.map(p => makeCell(p, s, seed, cut));
   while (cells.length < N) cells.push({ free: true });
   const pos = shuffle([...Array(N).keys()], rng(seed + '|layout|' + layout + '|' + N));
   const placed = pos.map(i => cells[i]);

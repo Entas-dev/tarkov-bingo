@@ -1,7 +1,7 @@
 // OBS-Overlay: nur lesen. URL-Parameter: room, view=board|compact, lang=de|en|fr
-import * as FB from './fb.js?v=c8918351';
-import * as E from './engine.js?v=c8918351';
-import { makeT } from './i18n.js?v=c8918351';
+import * as FB from './fb.js?v=822464b0';
+import * as E from './engine.js?v=822464b0';
+import { makeT } from './i18n.js?v=822464b0';
 
 const P = new URLSearchParams(location.search);
 const code = (P.get('room') || '').toUpperCase();
@@ -11,8 +11,8 @@ const lang = ['de', 'en', 'fr'].includes(P.get('lang')) ? P.get('lang') : 'de';
 const t = makeT(lang);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hex = c => E.COLORS[c] || c || '#888';
-const FS = { 3: '17px', 4: '15px', 5: '14px', 6: '12.5px', 7: '11.5px' };
-const ICS = { 3: '30px', 4: '26px', 5: '22px', 6: '18px', 7: '15px' };
+const FS = { 3: '24px', 4: '20px', 5: '17px', 6: '15px', 7: '13px' };
+const ICS = { 3: '44px', 4: '36px', 5: '30px', 6: '25px', 7: '21px' };
 const root = document.getElementById('ov');
 let room = null, lastKey = '';
 

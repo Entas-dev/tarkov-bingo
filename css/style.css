@@ -212,10 +212,14 @@ body.overlay { background: transparent !important; background-image: none !impor
 
 /* OBS-Overlay: kompakte Felder (Symbol + Zahl + Kurztext + Map) */
 .ov .cell.cc { gap: 2px; padding: 4px; }
-.ov .cell.cc .ic { width: calc(var(--ics, 22px) * 1.5); height: calc(var(--ics, 22px) * 1.5); margin: 0 auto 2px; opacity: .95; }
+.ov .cell.cc .ic { width: var(--ics, 30px); height: var(--ics, 30px); margin: 0 auto 2px; opacity: 1; }
 .ov .cell.cc .ic-pistol, .ov .cell.cc .ic-smg, .ov .cell.cc .ic-shotgun, .ov .cell.cc .ic-dmr, .ov .cell.cc .ic-ar, .ov .cell.cc .ic-carbine,
-.ov .cell.cc .ic-sniper, .ov .cell.cc .ic-mg, .ov .cell.cc .ic-melee { width: calc(var(--ics, 22px) * 2); height: calc(var(--ics, 22px) * 2); margin: calc(var(--ics, 22px) * -0.3) auto -2px; }
-.cc-num { position: relative; z-index: 2; font-family: var(--font-h); font-weight: 700; font-size: 1.75em; line-height: 1; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
-.cc-lbl { position: relative; z-index: 2; font-size: .9em; line-height: 1.15; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,.8);
+.ov .cell.cc .ic-sniper, .ov .cell.cc .ic-mg, .ov .cell.cc .ic-melee { width: calc(var(--ics, 30px) * 1.45); height: calc(var(--ics, 30px) * 1.45); margin: calc(var(--ics, 30px) * -0.2) auto -2px; }
+.cc-num { position: relative; z-index: 2; font-family: var(--font-h); font-weight: 700; font-size: 2.1em; line-height: 1; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+.cc-lbl { position: relative; z-index: 2; font-size: 1em; line-height: 1.12; font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,.8);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.cc-map { position: relative; z-index: 2; font-family: var(--font-h); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; font-size: .8em; color: #bfae7c; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
+.cc-map { position: relative; z-index: 2; font-family: var(--font-h); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; font-size: .95em; color: #e2cc8a; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
+
+.ov .cell.cc { color: #f2f0e8; }
+.ov-head .timer { font-size: 40px; } .ov-head .mode-tag { font-size: 18px; } .ov-score span { font-size: 22px; }
+.rr-badge { position: absolute; bottom: 2px; left: 4px; z-index: 3; font-size: 11px; font-weight: 700; color: var(--head); background: color-mix(in srgb, var(--bg) 70%, transparent); padding: 0 4px; }

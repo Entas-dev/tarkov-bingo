@@ -60,6 +60,8 @@ const D = {
     twistLegend: 'Boss-Aufgaben ändern sich in den letzten 10 % der Spielzeit (+5 % je weiterer Boss-Aufgabe auf dem Board): Dann zählt stattdessen eine Scav-Aufgabe mit der Ausrüstung oder Waffe des Bosses.',
     halvedLegend: 'In den letzten 10 % der Spielzeit werden „Kills in einem Raid“-Ziele halbiert (aufgerundet), solange du bzw. dein Team sie noch nicht abgehakt hat.',
     halvedNote: '½ – vorher {n}', halvedToast: 'Letzte 10 %: offene „Kills in einem Raid“-Ziele sind jetzt halbiert.',
+    rerollVote: 'Neu würfeln', rerollUnvote: 'Vote zurückziehen', rerollNow: 'Sofort neu würfeln (Host)', rerollVotes: 'Stimmen fürs Neu-Würfeln',
+    rerollConfirm: 'Dieses Feld sofort neu würfeln? Häkchen auf diesem Feld werden gelöscht.', rerolled: 'Feld neu gewürfelt.', rerollNone: 'Keine passende neue Aufgabe übrig.',
     per15: 'pro 15 Min.', poolInfo: '{n} passende Aufgaben', values: 'Werte N/G/E',
   },
   en: {
@@ -122,6 +124,8 @@ const D = {
     twistLegend: 'Boss tasks change in the last 10 % of the game time (+5 % per extra boss task on the board): then a Scav task with the boss\'s gear or weapon counts instead.',
     halvedLegend: 'In the last 10 % of the game time, "kills in one raid" targets are halved (rounded up) as long as you or your team have not checked them.',
     halvedNote: '½ – was {n}', halvedToast: 'Last 10 %: open "kills in one raid" targets are now halved.',
+    rerollVote: 'Reroll', rerollUnvote: 'Withdraw vote', rerollNow: 'Reroll now (host)', rerollVotes: 'Votes to reroll',
+    rerollConfirm: 'Reroll this square now? Checks on this square will be cleared.', rerolled: 'Square rerolled.', rerollNone: 'No suitable new task left.',
     per15: 'per 15 min', poolInfo: '{n} matching tasks', values: 'Values N/G/E',
   },
   fr: {
@@ -184,6 +188,8 @@ const D = {
     twistLegend: 'Les tâches de boss changent dans les derniers 10 % du temps (+5 % par tâche de boss en plus) : une tâche Scav avec l\'équipement ou l\'arme du boss compte alors à la place.',
     halvedLegend: 'Dans les derniers 10 % du temps, les objectifs « éliminations en un raid » sont divisés par deux (arrondi au-dessus) tant que toi ou ton équipe ne les avez pas cochés.',
     halvedNote: '½ – avant {n}', halvedToast: 'Derniers 10 % : les objectifs « éliminations en un raid » ouverts sont divisés par deux.',
+    rerollVote: 'Relancer', rerollUnvote: 'Retirer le vote', rerollNow: 'Relancer maintenant (hôte)', rerollVotes: 'Votes pour relancer',
+    rerollConfirm: 'Relancer cette case maintenant ? Les coches de cette case seront effacées.', rerolled: 'Case relancée.', rerollNone: 'Plus aucune nouvelle tâche adaptée.',
     per15: 'par 15 min', poolInfo: '{n} tâches correspondantes', values: 'Valeurs N/B/E',
   },
 };

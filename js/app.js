@@ -1,8 +1,8 @@
 // Tarkov Bingo – Haupt-App (Lobby, Board, Einstellungen, Timer)
-import * as FB from './fb.js?v=c8918351';
-import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=c8918351';
-import * as E from './engine.js?v=c8918351';
-import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=c8918351';
+import * as FB from './fb.js?v=822464b0';
+import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=822464b0';
+import * as E from './engine.js?v=822464b0';
+import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=822464b0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33,6 +33,46 @@ document.documentElement.dataset.theme = LS.get('tb_theme', 'dark');
 
 const t = (k, v) => S.t(k, v);
 const isHost = () => !!(S.room && S.room.host === S.uid);
+// ---------- Felder neu würfeln (Vote) ----------
+// Jeder Spieler stimmt pro Feld ab (players/<uid>/rr/<feld> = Inhaltskennung). Mehrheit → der Host würfelt das Feld neu.
+function rrVotes(i) {
+  const sig = E.cellSig(S.room?.board?.cells?.[i]);
+  return Object.entries(S.room?.players || {}).filter(([u, p]) => p && p.rr && p.rr[i] === sig).map(([u]) => u);
+}
+function rrNeed() { return Math.floor(Object.keys(S.room?.players || {}).length / 2) + 1; }
+function rrBadge(i) {
+  const n = rrVotes(i).length;
+  return n ? `<span class="rr-badge" title="${t('rerollVotes')}">🎲 ${n}/${rrNeed()}</span>` : '';
+}
+function rerollButtons(i) {
+  const votes = rrVotes(i), mine = votes.includes(S.uid);
+  return `<div class="btn-row" style="margin-top:6px">
+    <button class="btn btn-s" data-act="rr-vote">${mine ? t('rerollUnvote') : t('rerollVote')} (${votes.length}/${rrNeed()})</button>
+    ${isHost() ? `<button class="btn btn-s" data-act="rr-force">${t('rerollNow')}</button>` : ''}</div>`;
+}
+async function rrToggle(i) {
+  const sig = E.cellSig(S.room.board.cells[i]);
+  const mine = (S.room.players[S.uid]?.rr || {})[i] === sig;
+  try { await FB.set(rref(`players/${S.uid}/rr/${i}`), mine ? null : sig); } catch (e) { toast('Error: ' + e.message); }
+}
+async function rrDo(i) {
+  if (!isHost() || S.rrBusy) return;
+  const b = S.room.board; if (!b || !b.cells[i]) return;
+  S.rrBusy = true;
+  try {
+    const salt = (b.rr || 0) + 1;
+    const cell = E.rerollCell(settings(), b, i, salt);
+    if (!cell) { toast(t('rerollNone')); return; }
+    await FB.update(rref(), { [`board/cells/${i}`]: cell, 'board/rr': salt, [`checks/${i}`]: null });
+    toast(t('rerolled'));
+  } catch (e) { toast('Error: ' + e.message); } finally { S.rrBusy = false; }
+}
+// Host prüft bei jedem Update, ob ein Feld die Mehrheit hat
+function rrProcess() {
+  if (!isHost() || S.rrBusy || !S.room?.board?.cells) return;
+  const need = rrNeed();
+  for (let i = 0; i < S.room.board.cells.length; i++) if (rrVotes(i).length >= need) { rrDo(i); return; }
+}
 const settings = () => E.normalizeSettings(S.room && S.room.settings);
 const roomPath = p => `rooms/${S.code}${p ? '/' + p : ''}`;
 const rref = p => FB.ref(FB.db, roomPath(p));
@@ -218,6 +258,8 @@ function gameShell() {
 function privKey() { return `tb_priv_${S.code}_${S.room?.board?.code || ''}`; }
 function priv() { return LS.get(privKey(), { m: {}, n: {} }); }
 function setPriv(p) { LS.set(privKey(), p); }
+// Notizen/Markierungen hängen am Feldinhalt: nach dem Neu-Würfeln ist das Feld wieder leer
+function pk(i) { const c = S.room?.board?.cells?.[i]; return i + '|' + E.cellSig(c); }
 
 function syncTeamSize() {
   if (!isHost() || S.syncing) return;
@@ -229,6 +271,7 @@ function syncTeamSize() {
 function render() {
   if (!S.room) return;
   syncTeamSize();
+  rrProcess();
   const now = FB.serverNow();
   S.res = E.computeResults(S.room, now);
   renderHC(); renderSettings(); renderTimer(); renderBoard(); renderWinner(); renderDetail(); renderScore(); renderPlayers(); renderObs();
@@ -367,11 +410,11 @@ function renderBoard() {
       const mine = !!(S.room.checks && S.room.checks[i] && S.room.checks[i][S.uid]);
       const tw = twOn && c.v && c.v.tw;
       const half = halfOn && E.isHalvable(c) && !cellDoneForMe(i);
-      const cls = ['cell', c.free ? 'free' : '', holders.length ? 'has' : '', mine ? 'mine' : '', S.sel === i ? 'sel' : '', pv.m[i] ? 'mark' : '', tw ? 'twist' : '', half ? 'halved' : ''].join(' ');
+      const cls = ['cell', c.free ? 'free' : '', holders.length ? 'has' : '', mine ? 'mine' : '', S.sel === i ? 'sel' : '', pv.m[pk(i)] ? 'mark' : '', tw ? 'twist' : '', half ? 'halved' : ''].join(' ');
       const txt = E.cellText(c, S.lang, tw, half);
       return `<div class="${cls}" data-cell="${i}" style="--mc:${myColor}" title="${esc(txt)}">
         ${holders.length ? `<span class="fill" style="${cellFill(holders, entsById)}"></span>` : ''}
-        ${iconHtml(E.iconFor(c, tw))}<span class="tx">${esc(txt)}</span>${tw ? `<span class="orig">${t('insteadOf')}: ${esc(E.cellText(c, S.lang))}</span>` : ''}${half ? `<span class="half-note">${t('halvedNote', { n: c.v.n })}</span>` : ''}${pv.n[i] ? `<span class="note">✎ ${esc(pv.n[i])}</span>` : ''}</div>`;
+        ${iconHtml(E.iconFor(c, tw))}<span class="tx">${esc(txt)}</span>${tw ? `<span class="orig">${t('insteadOf')}: ${esc(E.cellText(c, S.lang))}</span>` : ''}${half ? `<span class="half-note">${t('halvedNote', { n: c.v.n })}</span>` : ''}${pv.n[pk(i)] ? `<span class="note">✎ ${esc(pv.n[pk(i)])}</span>` : ''}${rrBadge(i)}</div>`;
     }).join('')}</div>`;
   setHTML(wrap, html);
 }
@@ -427,12 +470,14 @@ function renderDetail() {
     ${task ? `<div class="small muted">${esc(mapsTxt)} · <span class="lvl-tag">${t('skill_' + (task.lvl || 'n'))}</span></div>` : ''}
     <div class="btn-row" style="margin-top:10px">
       <button class="btn ${checkedRaw ? '' : 'btn-p'}" data-act="toggle" ${c.free ? 'disabled' : ''}>${checkedRaw ? t('uncheck') : t('check')}</button>
-      <button class="btn" data-act="mark">${pv.m[i] ? t('unmark') : t('markWorking')}</button></div>
+      <button class="btn" data-act="mark">${pv.m[pk(i)] ? t('unmark') : t('markWorking')}</button></div>
+    ${c.free ? '' : rerollButtons(i)}
     ${who ? `<div class="who"><b>${s.mode === 'lockout' ? t('lockedBy') : t('checkedBy')}</b>${who}</div>` : ''}`);
   wrap.classList.remove('hidden');
   $('#d-notes-l').textContent = t('notes');
   const ta = $('#d-notes'); ta.placeholder = t('notesPh');
-  if (S.noteSel !== i || document.activeElement !== ta) { if (S.noteSel !== i) ta.value = pv.n[i] || ''; S.noteSel = i; }
+  const key = pk(i);
+  if (S.noteSel !== key) { ta.value = pv.n[key] || ''; S.noteSel = key; }
 }
 
 function renderScore() {
@@ -559,7 +604,7 @@ async function toggleCheck(i) {
   } catch (e) { console.error(e); toast('Error: ' + e.message); }
 }
 function toggleMark(i) {
-  const p = priv(); if (p.m[i]) delete p.m[i]; else p.m[i] = 1; setPriv(p); render();
+  const p = priv(), k = pk(i); if (p.m[k]) delete p.m[k]; else p.m[k] = 1; setPriv(p); render();
 }
 
 // ---------------- Events ----------------
@@ -611,6 +656,8 @@ document.addEventListener('click', async e => {
     case 'maps-all': return saveSettings({ maps: MAPS.map(m => m.id) });
     case 'toggle': return S.sel != null && toggleCheck(S.sel);
     case 'mark': return S.sel != null && toggleMark(S.sel);
+    case 'rr-vote': return S.sel != null && rrToggle(S.sel);
+    case 'rr-force': return S.sel != null && confirm(t('rerollConfirm')) && rrDo(S.sel);
     case 't-start': case 't-pause': case 't-reset': return isHost() && timerAction(act);
     case 'new-board': {
       if (hasChecks() && !confirm(t('regenConfirm'))) return;
@@ -683,7 +730,8 @@ document.addEventListener('change', async e => {
 document.addEventListener('input', e => {
   if (e.target.id === 'd-notes' && S.sel != null) {
     const p = priv(); const v = e.target.value;
-    if (v) p.n[S.sel] = v; else delete p.n[S.sel];
+    const k = pk(S.sel);
+    if (v) p.n[k] = v; else delete p.n[k];
     setPriv(p);
     clearTimeout(S.noteT); S.noteT = setTimeout(renderBoard, 150);
   }

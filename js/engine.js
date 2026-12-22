@@ -1,5 +1,5 @@
 // Tarkov Bingo – reine Logik (kein DOM, kein Firebase) → in Node testbar
-import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS } from './tasks.js?v=018bc9dd';
+import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS } from './tasks.js?v=7af4f914';
 
 export const LEVELS = ['n', 'g', 'e'];
 export const TASK_BY_ID = Object.fromEntries(TASKS.map(t => [t.id, t]));
@@ -283,12 +283,12 @@ const SHORT = {
   killa_tagilla: 'Killa / Tagilla', sanitar: 'Sanitar', reshala: 'Reshala', glukhar: 'Glukhar', shturman: 'Shturman',
   kaban_kollontay: 'Kaban / Kollontay', ks23_flash: 'KS-23 flash boss', boss5_event: '5+ bosses / raid',
   ledx: 'LEDX', keycard: 'Keycard', bitcoin: 'Bitcoin', gpu: 'GPU', roler: 'Roler / Tetriz', collector: 'Collector / raid',
-  marked_room: 'Marked room', value500: '500k+ item', pmc_gear: 'PMC gun + bag', ms2000: 'MS2000', craft_6b47: 'Craft 6B47',
+  marked_room: 'Marked room', value500: '250k+ item', pmc_gear: 'PMC gun + bag', ms2000: 'MS2000', craft_6b47: 'Craft 6B47',
   coop_extract: 'Co-op extract', car_extract: 'Car extract', flare2: '2 flare extracts', transit: 'Transit', cond_extract: 'Cond. extract',
   survive3: '3 survives in a row', late_extract: 'Extract last 5 min', factory_night: 'Night Factory', labs_survive: 'Survive Labs',
   get_kill_4maps: 'PMC on 4 maps', blacked: 'Blacked limbs', chicken_nugget: 'Chicken Nugget', pistol_raid: 'Pistol-only raid',
   armorless_raid: 'No-armor raid', moonshine: 'Moonshine', fall_death: 'Fall death', grenade_death: 'Grenade death',
-  die_600h: 'Die to <600h', armpit_death: 'Armpit death', laby_extract: 'Labyrinth extract', laby_kills: 'Labyrinth kills',
+  die_600h: 'Die to <600h', armpit_death: 'Neck death', laby_extract: 'Labyrinth extract', laby_kills: 'Labyrinth kills',
 };
 const SHORT_TWIST = { killa: 'Scavs · Maska', tagilla: 'Scavs · Tagilla mask', sanitar: 'Scavs · 2+ stims', reshala: 'Scavs · gold TT + glasses',
   glukhar: 'Scavs · M1A', shturman: 'Scavs · SVD', goons: 'Scavs · Birdeye bag + MCX', partisan: 'Scavs · UBGL', kaban: 'Scavs · PKM/PKP',

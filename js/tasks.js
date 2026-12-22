@@ -225,7 +225,7 @@ export const TASKS = [
   { id: 'marked_room', cat: 'loot', lvl: 'g', maps: ['customs', 'reserve', 'streets', 'lighthouse'], t: {
     de: 'Loote einen Marked Room', en: 'Loot a marked room', fr: 'Fouille une salle marquée (marked room)' } },
   { id: 'value500', cat: 'loot', lvl: 'g', flea: true, t: {
-    de: 'Extracte mit einem Item über 500.000 ₽ (Flohmarktwert)', en: 'Extract with an item worth over 500,000 ₽ (flea value)', fr: 'Extrais avec un objet valant plus de 500 000 ₽ (prix du marché)' } },
+    de: 'Extracte mit einem Item über 250.000 ₽ (Flohmarktwert)', en: 'Extract with an item worth over 250,000 ₽ (flea value)', fr: 'Extrais avec un objet valant plus de 250 000 ₽ (prix du marché)' } },
   { id: 'pmc_gear', cat: 'loot', lvl: 'n', t: {
     de: 'Extracte mit Waffe und Rucksack eines PMCs, den du getötet hast', en: 'Extract with the weapon and backpack of a PMC you killed', fr: 'Extrais avec l\'arme et le sac d\'un PMC que tu as tué' } },
   { id: 'ms2000', cat: 'loot', lvl: 'n', t: {
@@ -273,7 +273,7 @@ export const TASKS = [
   { id: 'die_600h', cat: 'fun', lvl: 'n', t: {
     de: 'Stirb gegen einen PMC mit unter 600 Spielstunden', en: 'Die to a PMC with under 600 hours played', fr: 'Meurs contre un PMC avec moins de 600 h de jeu' } },
   { id: 'armpit_death', cat: 'fun', lvl: 'n', t: {
-    de: 'Stirb durch einen Achsel-Treffer (Rüstung wurde umgangen)', en: 'Die to an armpit shot (armor was ignored)', fr: 'Meurs d\'une balle sous l\'aisselle (armure ignorée)' } },
+    de: 'Stirb durch einen Treffer in den Hals', en: 'Die to a neck shot', fr: 'Meurs d\'une balle dans le cou' } },
 
   // ---------------- Labyrinth (nur mit Shoreline + Schalter) ----------------
   { id: 'laby_extract', cat: 'laby', lvl: 'g', maps: ['shoreline'], laby: true, t: {

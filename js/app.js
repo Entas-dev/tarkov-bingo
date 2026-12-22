@@ -1,8 +1,8 @@
 // Tarkov Bingo – Haupt-App (Lobby, Board, Einstellungen, Timer)
-import * as FB from './fb.js?v=b1a3bd83';
-import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=b1a3bd83';
-import * as E from './engine.js?v=b1a3bd83';
-import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=b1a3bd83';
+import * as FB from './fb.js?v=8138be7c';
+import { TASKS, MAPS, OUTFITS_ALL } from './tasks.js?v=8138be7c';
+import * as E from './engine.js?v=8138be7c';
+import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=8138be7c';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -97,7 +97,7 @@ function setHTML(el, html, key) {
   const k = key ?? html;
   if (el.dataset.k === k) return false;
   const a = document.activeElement;
-  if (a && el.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type !== 'checkbox') return false;
+  if (a && el.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type !== 'checkbox' && !(a.type === 'range' && !a.matches(':active'))) return false;
   el.innerHTML = html; el.dataset.k = k; return true;
 }
 document.addEventListener('focusout', () => setTimeout(() => S.room && render(), 0));

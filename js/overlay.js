@@ -1,7 +1,7 @@
 // OBS-Overlay: nur lesen. URL-Parameter: room, view=board|compact, lang=de|en|fr
-import * as FB from './fb.js?v=b1a3bd83';
-import * as E from './engine.js?v=b1a3bd83';
-import { makeT } from './i18n.js?v=b1a3bd83';
+import * as FB from './fb.js?v=8138be7c';
+import * as E from './engine.js?v=8138be7c';
+import { makeT } from './i18n.js?v=8138be7c';
 
 const P = new URLSearchParams(location.search);
 const code = (P.get('room') || '').toUpperCase();

@@ -1,5 +1,5 @@
 // Tarkov Bingo – reine Logik (kein DOM, kein Firebase) → in Node testbar
-import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS, ARMBANDS } from './tasks.js?v=acd38d4a';
+import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS, ARMBANDS } from './tasks.js?v=b9043b77';
 
 export const LEVELS = ['n', 'g', 'e'];
 export const TASK_BY_ID = Object.fromEntries(TASKS.map(t => [t.id, t]));
@@ -14,9 +14,9 @@ export const SIZES = [3, 4, 5, 6, 7];
 export const DEFAULT_SETTINGS = {
   mode: 'normal', win: 'line', size: 5, skill: 'n', duration: 120,
   maps: MAPS.map(m => m.id), laby: false, hardcore: 0, events: false,
-  outfits: 'classic', outfitList: OUTFITS_ALL.slice(), teams: 0,
+  outfits: 'all', outfitList: OUTFITS_ALL.slice(), teams: 0,
   teamColors: { 1: 'green', 2: 'red', 3: 'blue', 4: 'yellow' }, teamNames: {},
-  custom: false, customTasks: [], teamSize: 1, amount: 100, weaponsOff: [], weaponAny: false,
+  custom: false, customTasks: [], teamSize: 1, amount: 100, weaponsOff: [], weaponAny: true,
   overtime: 10, range: 150, dayNight: true, taskAmt: {},
 };
 
@@ -285,7 +285,7 @@ export function generateBoard(settings, seed, layout = '') {
 export function encodeCode(settings, seed, layout = '') {
   const s = normalizeSettings(settings);
   const mask = MAPS.reduce((acc, m, i) => s.maps.includes(m.id) ? acc | (1 << i) : acc, 0);
-  const flags = (s.laby ? 1 : 0) | (s.events ? 2 : 0) | (s.hardcore === 1 ? 4 : 0) | (s.hardcore === 2 ? 8 : 0) | (s.outfits === 'all' ? 16 : 0) | (s.custom ? 32 : 0) | (s.dayNight ? 64 : 0);
+  const flags = (s.laby ? 1 : 0) | (s.events ? 2 : 0) | (s.hardcore === 1 ? 4 : 0) | (s.hardcore === 2 ? 8 : 0) | (s.outfits === 'all' ? 16 : 0) | (s.custom ? 32 : 0) | (s.dayNight ? 64 : 0) | (s.weaponAny ? 128 : 0);
   return `${s.size}${s.skill.toUpperCase()}-${mask.toString(36).toUpperCase()}-${flags.toString(36).toUpperCase()}-${s.duration}-${seed}${layout ? '.' + layout : ''}${s.teamSize > 1 ? '-T' + Math.round(s.teamSize * 10) : ''}${s.amount !== 100 ? '-A' + s.amount : ''}${s.range !== 150 ? '-R' + s.range : ''}`;
 }
 export function decodeCode(code) {
@@ -297,7 +297,7 @@ export function decodeCode(code) {
       size: +m[1], skill: m[2].toLowerCase(),
       maps: MAPS.filter((_, i) => mask & (1 << i)).map(x => x.id),
       laby: !!(flags & 1), events: !!(flags & 2), hardcore: flags & 8 ? 2 : flags & 4 ? 1 : 0,
-      outfits: flags & 16 ? 'all' : 'classic', custom: !!(flags & 32), duration: +m[5], teamSize: m[8] ? +m[8] / 10 : 1, amount: m[9] ? +m[9] : 100, range: m[10] ? +m[10] : 150, dayNight: !!(flags & 64),
+      outfits: flags & 16 ? 'all' : 'classic', custom: !!(flags & 32), duration: +m[5], teamSize: m[8] ? +m[8] / 10 : 1, amount: m[9] ? +m[9] : 100, range: m[10] ? +m[10] : 150, dayNight: !!(flags & 64), weaponAny: !!(flags & 128),
     },
     seed: m[6], layout: m[7] || '',
   };

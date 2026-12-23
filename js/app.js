@@ -1,8 +1,8 @@
 // Tarkov Bingo – Haupt-App (Lobby, Board, Einstellungen, Timer)
-import * as FB from './fb.js?v=b9043b77';
-import { TASKS, MAPS, OUTFITS_ALL, WEAPONS } from './tasks.js?v=b9043b77';
-import * as E from './engine.js?v=b9043b77';
-import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=b9043b77';
+import * as FB from './fb.js?v=22c9bdfb';
+import { TASKS, MAPS, OUTFITS_ALL, WEAPONS } from './tasks.js?v=22c9bdfb';
+import * as E from './engine.js?v=22c9bdfb';
+import { makeT, LANGS, COLOR_NAMES, detectLang } from './i18n.js?v=22c9bdfb';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -426,7 +426,8 @@ function cellDoneForMe(i) {
   if (mode === 'lockout' || mode === 'coop') return holders.length > 0;
   return holders.includes(E.entityOf(S.room, S.uid));
 }
-function iconHtml(name, extra = '') { return name ? `<i class="ic ic-${name} ${extra}" aria-hidden="true"></i>` : ''; }
+function iconHtml(name, extra = '') { return E.iconMarkup(name, extra); }
+const nightBadge = (c, tw) => !tw && E.isNight(c) ? '<i class="ic ic-night nb" aria-hidden="true"></i>' : '';
 function cellFill(holders, entsById) {
   if (!holders.length) return '';
   const cols = holders.map(h => colorHex(entsById[h]?.color));
@@ -454,7 +455,7 @@ function renderBoard() {
       const txt = E.cellText(c, S.lang, tw, half);
       return `<div class="${cls}" data-cell="${i}" style="--mc:${myColor}" title="${esc(txt)}">
         ${holders.length ? `<span class="fill" style="${cellFill(holders, entsById)}"></span>` : ''}
-        ${iconHtml(E.iconFor(c, tw))}<span class="tx">${esc(txt)}</span>${tw ? `<span class="orig">${t('insteadOf')}: ${esc(E.cellText(c, S.lang))}</span>` : ''}${half ? `<span class="half-note">${t('halvedNote', { n: c.v.n })}</span>` : ''}${pv.n[pk(i)] ? `<span class="note">✎ ${esc(pv.n[pk(i)])}</span>` : ''}${rrBadge(i)}</div>`;
+        ${nightBadge(c, tw)}${iconHtml(E.iconFor(c, tw))}<span class="tx">${esc(txt)}</span>${tw ? `<span class="orig">${t('insteadOf')}: ${esc(E.cellText(c, S.lang))}</span>` : ''}${half ? `<span class="half-note">${t('halvedNote', { n: c.v.n })}</span>` : ''}${pv.n[pk(i)] ? `<span class="note">✎ ${esc(pv.n[pk(i)])}</span>` : ''}${rrBadge(i)}</div>`;
     }).join('')}</div>`;
   setHTML(wrap, html);
 }

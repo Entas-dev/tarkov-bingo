@@ -1,5 +1,5 @@
 // Tarkov Bingo – reine Logik (kein DOM, kein Firebase) → in Node testbar
-import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS, ARMBANDS } from './tasks.js?v=b9043b77';
+import { TASKS, MAPS, MAP_FACTOR, OUTFITS_CLASSIC, OUTFITS_ALL, WEAPONS, BOSS_MAPS, TWISTS, ARMBANDS } from './tasks.js?v=22c9bdfb';
 
 export const LEVELS = ['n', 'g', 'e'];
 export const TASK_BY_ID = Object.fromEntries(TASKS.map(t => [t.id, t]));
@@ -305,7 +305,15 @@ export function decodeCode(code) {
 
 // ---------- Icons ----------
 // Kategorie-Icons (Kills, Items, Extracts, Spezial) und Waffen-/Nahkampf-/Granaten-Icons für bestimmte Aufgaben
-export const ICONS = ['kill', 'item', 'extract', 'special', 'pistol', 'smg', 'shotgun', 'dmr', 'ar', 'carbine', 'sniper', 'mg', 'melee', 'grenade'];
+export const ICONS = ['kill', 'item', 'extract', 'special', 'pistol', 'smg', 'shotgun', 'dmr', 'ar', 'carbine', 'sniper', 'mg', 'melee', 'grenade',
+  'b-killa', 'b-tagilla', 'b-reshala', 'b-shturman', 'b-glukhar', 'b-sanitar', 'b-partisan', 'b-goons', 'b-kaban', 'b-kollontay', 'b-cultist',
+  'b-raiders', 'b-rogues', 'scav', 'l-ledx', 'l-gpu', 'l-roler', 'l-tetriz', 'l-kappa', 'night'];
+// Boss-Icons (aus den offiziellen Item-Bildern); Black Division folgt noch
+const BOSS_ICON = { killa: 'b-killa', tagilla: 'b-tagilla', reshala: 'b-reshala', shturman: 'b-shturman', glukhar: 'b-glukhar', sanitar: 'b-sanitar',
+  partisan: 'b-partisan', goons: 'b-goons', kaban: 'b-kaban', kollontay: 'b-kollontay', cultist: 'b-cultist' };
+// Breite Icons (Waffen, Gruppen) bekommen mehr Platz, goldene werden gold eingefärbt
+export const ICON_WIDE = new Set(['b-glukhar', 'b-kaban', 'b-cultist', 'b-goons', 'b-partisan', 'b-sanitar', 'l-gpu']);
+export const ICON_GOLD = new Set(['b-reshala', 'l-roler']);
 const ICON_BY_ID = {
   pistol: 'pistol', pistol_raid: 'pistol', weapon_pistol: 'pistol',
   shotgun: 'shotgun', toz: 'shotgun', weapon_shotgun: 'shotgun',
@@ -314,15 +322,31 @@ const ICON_BY_ID = {
   melee_pmc: 'melee', melee_raid: 'melee', knife_finish: 'melee',
   grenade_kill: 'grenade', grenade_death: 'grenade',
   get_kill_4maps: 'kill',
+  rogues: 'b-rogues', raiders: 'b-raiders', kills_total: 'scav', scav_raid: 'scav', scav_heads: 'scav',
+  ledx: 'l-ledx', gpu: 'l-gpu', roler: 'l-roler+l-tetriz', collector: 'l-kappa',
 };
 const ICON_BY_CAT = { kill: 'kill', boss: 'kill', weapon: 'kill', loot: 'item', extract: 'extract', fun: 'special', laby: 'special' };
 export function iconFor(cell, twist = false) {
   if (!cell || cell.free) return null;
   if (cell.c) return 'special';
-  if (twist && cell.v && cell.v.tw) return cell.v.tw === 'cultist' ? 'special' : 'kill';
+  if (twist && cell.v && cell.v.tw) return BOSS_ICON[cell.v.tw] || 'kill';
   const t = TASK_BY_ID[cell.id];
   if (!t) return null;
-  return ICON_BY_ID[t.id] || ICON_BY_CAT[t.cat] || 'special';
+  if (ICON_BY_ID[t.id]) return ICON_BY_ID[t.id];
+  if (Array.isArray(t.bosses)) return t.bosses.map(b => BOSS_ICON[b]).filter(Boolean).join('+') || 'kill';
+  return ICON_BY_CAT[t.cat] || 'special';
+}
+// HTML für ein oder zwei Icons ("a+b" = zwei nebeneinander)
+export function iconMarkup(name, extra = '') {
+  if (!name) return '';
+  const one = n => `<i class="ic ic-${n}${ICON_WIDE.has(n) ? ' ic-w' : ''}${ICON_GOLD.has(n) ? ' ic-gold' : ''} ${extra}" aria-hidden="true"></i>`;
+  const parts = name.split('+');
+  return parts.length > 1 ? `<span class="ic-pair ${extra}">${parts.map(one).join('')}</span>` : one(name);
+}
+// Nacht-Aufgaben bekommen ein Mond-Abzeichen
+export function isNight(cell) {
+  if (!cell || cell.free || cell.c) return false;
+  return cell.id === 'night_kill' || cell.id === 'factory_night' || !!(cell.v && cell.v.dn === 'night');
 }
 
 // ---------- Kurzform fürs OBS-Overlay: Symbol + Zahl + Kurztext + Map ----------

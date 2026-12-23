@@ -1,7 +1,7 @@
 // OBS-Overlay: nur lesen. URL-Parameter: room, view=board|compact, lang=de|en|fr
-import * as FB from './fb.js?v=b9043b77';
-import * as E from './engine.js?v=b9043b77';
-import { makeT } from './i18n.js?v=b9043b77';
+import * as FB from './fb.js?v=22c9bdfb';
+import * as E from './engine.js?v=22c9bdfb';
+import { makeT } from './i18n.js?v=22c9bdfb';
 
 const P = new URLSearchParams(location.search);
 const code = (P.get('room') || '').toUpperCase();
@@ -71,11 +71,11 @@ function render() {
       if (!full) {
         const k = E.compactCell(c, tw, half);
         return `<div class="cell cc ${c.free ? 'free' : ''} ${tw ? 'twist' : ''} ${half ? 'halved' : ''}">${fill}
-          ${k.icon ? `<i class="ic ic-${k.icon}" aria-hidden="true"></i>` : ''}
+          ${!tw && E.isNight(c) ? '<i class="ic ic-night nb" aria-hidden="true"></i>' : ''}${E.iconMarkup(k.icon)}
           ${k.num ? `<span class="cc-num">${esc(k.num)}</span>` : ''}<span class="cc-lbl">${esc(k.label)}</span>
           ${k.map ? `<span class="cc-map">${esc(k.map)}</span>` : ''}</div>`;
       }
-      return `<div class="cell ${c.free ? 'free' : ''} ${tw ? 'twist' : ''} ${half ? 'halved' : ''}">${fill}${(() => { const ic = E.iconFor(c, tw); return ic ? `<i class="ic ic-${ic}" aria-hidden="true"></i>` : ''; })()}<span class="tx">${esc(E.cellText(c, lang, tw, half))}</span>${half ? `<span class="half-note">${esc(t('halvedNote', { n: c.v.n }))}</span>` : ''}${tw ? `<span class="orig">${esc(E.cellText(c, lang))}</span>` : ''}</div>`;
+      return `<div class="cell ${c.free ? 'free' : ''} ${tw ? 'twist' : ''} ${half ? 'halved' : ''}">${fill}${!tw && E.isNight(c) ? '<i class="ic ic-night nb" aria-hidden="true"></i>' : ''}${E.iconMarkup(E.iconFor(c, tw))}<span class="tx">${esc(E.cellText(c, lang, tw, half))}</span>${half ? `<span class="half-note">${esc(t('halvedNote', { n: c.v.n }))}</span>` : ''}${tw ? `<span class="orig">${esc(E.cellText(c, lang))}</span>` : ''}</div>`;
     }).join('') : '';
     html = `${win ? `<div class="ov-win">${esc(win)}</div>` : ''}
       <div class="ov-head"><span class="timer" id="tt"></span><span class="mode-tag">${esc(mode)}</span>
